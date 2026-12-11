@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { AREAS, generateTrips, parsePool, selectStops } from "./gen.mjs";
 import { applyRules, bootstrapIndices, summarizePairs, verdict } from "./decision.mjs";
 import { frozenLegs } from "./frozen-cache.mjs";
-import { scorecardTrip } from "./evaluate.mjs";
+import { repeatSignature, scorecardTrip } from "./evaluate.mjs";
 import { scoreTrip } from "./score.mjs";
 import { scoreStored } from "./stored-score.mjs";
 
@@ -247,4 +247,19 @@ test("unscheduled ids are read from the pipeline's warnings list and from a top-
   assert.deepEqual(unscheduledIds(JSON.stringify({ unscheduled: ["1"] })), ["1"]);
   assert.deepEqual(unscheduledIds({ warnings: [] }), []);
   assert.throws(() => unscheduledIds({ warnings: [{ kind: "unscheduled", stopIds: "x" }] }));
+});
+
+test("A/A signature changes when only a departure time differs", () => {
+  const row = (leaveTime) => ({ valid: true, unscheduled: [], days: [[{ id: "1", arrival: "10:00", leaveTime }]] });
+  assert.notEqual(repeatSignature(row("11:00")), repeatSignature(row("11:30")));
+});
+
+test("generated trips carry the 10:00-21:00 day window to the app", () => {
+  const trips = generateTrips(pool).sql.split("\n").filter((line) => line.startsWith("INSERT INTO trips "));
+  assert.ok(trips.length > 0);
+  for (const line of trips) {
+    const theme = JSON.parse(Buffer.from(line.match(/X'([0-9a-f]+)'/)[1], "hex").toString("utf8"));
+    assert.equal(theme.startTime, "10:00");
+    assert.equal(theme.endTime, "21:00");
+  }
 });

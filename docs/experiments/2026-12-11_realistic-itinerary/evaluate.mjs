@@ -25,10 +25,10 @@ function resultValid(trip, result) {
     isPartition(trip, ordersOf(result.days), result.unscheduled));
 }
 
-function repeatSignature(result) {
+export function repeatSignature(result) {
   if (!result) return null;
   return signature([result.valid, result.days.map((day) =>
-    day.map(({ id, arrival, leave }) => [id, arrival, leave])), result.unscheduled]);
+    day.map(({ id, arrival, leaveTime }) => [id, arrival, leaveTime])), result.unscheduled]);
 }
 
 function coverage(trips) {

@@ -1,0 +1,1 @@
+2026-12-11T16:28:40+09:00 deviation: round 2 first pass marked 51 NEW trips invalid because run.mjs counted stored unscheduled stops as visits too; run.mjs fixed (reading only), first pass kept in first-pass/, run step repeated

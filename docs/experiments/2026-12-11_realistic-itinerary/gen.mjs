@@ -192,7 +192,7 @@ export function generateTrips(places) {
           for (const mode of MODES) {
             tripId++;
             const transport = mode === "transit" ? "subway" : mode;
-            const theme = { travelRegion: "korea", ...(start && { startPoint: { lat: start.lat, lng: start.lng, name: "start" } }) };
+            const theme = { travelRegion: "korea", startTime: "10:00", endTime: "21:00", ...(start && { startPoint: { lat: start.lat, lng: start.lng, name: "start" } }) };
             sql.push(`INSERT INTO trips (id,user_id,title,destination,start_date,end_date,days,theme_json) VALUES (${tripId},${USER},'bench2 ${tripId}','Seoul','${dateList[0].date}','${dateList.at(-1).date}',${days},${quote(JSON.stringify(theme))});`);
             const stops = [];
             const input = plans[inputType].map((dayStops, d) => {
