@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PlaceDetailSheet } from "@/components/places/PlaceDetailSheet";
 import { JourneyAnchorCard } from "@/components/planner/JourneyAnchorCard";
 import { StopDayChips } from "@/components/planner/StopDayChips";
-import { StopTimeLockControl } from "@/components/planner/StopTimeLockControl";
+import { StopSchedulePopover } from "@/components/planner/StopSchedulePopover";
 import { TimelineStopCard } from "@/components/planner/TimelineStopCard";
 import type { PlaceDetail } from "@/lib/placesApi";
 import {
@@ -25,7 +25,8 @@ import { getSetupDayGroups, getStopOrderInDay, isSetupDayOpen } from "@/lib/setu
 import { buildSetupTripPayload, createSetupTripForm, type TripFormState } from "@/lib/setupTripForm";
 import { getMapProvider, getTravelRegionLabel, travelRegionOptions } from "@/lib/travelRegion";
 import { getStopDisplayDay, selectStopDay, toStopDayPayload } from "@/lib/stopDaySelection";
-import { selectStopDayKeepingTime, selectStopTimeLock, toStopTimePayload, type StopTimeLock } from "@/lib/stopTimeLock";
+import { toStopTimePayload, type StopTimeLock } from "@/lib/stopTimeLock";
+import { applyStopSchedule, findStopMissingReservationTime, stopDayChange, stopTimeLockChange } from "@/lib/setupStopSchedule";
 import {
   createTrip,
   fetchTripDetail,
@@ -240,7 +241,7 @@ function mapFormFromStop(stop: SetupPlannerStop): StopFormState {
     name: stop.name,
     categoryKey: stop.categoryKey,
     visitTimeMode: stop.visitTimeMode ?? (stop.timeLocked === 1 ? "manual" : "auto"),
-    time: stop.time && stop.time !== "자동 배정" ? stop.time : "10:00",
+    time: stop.timeLocked === 1 || (stop.time && stop.time !== "자동 배정") ? stop.time : "10:00",
     stayMinutes: stop.stayMinutes,
     forked: Boolean(stop.forked),
     dayNumber: stop.dayNumber,
@@ -553,6 +554,10 @@ export function SetupPage() {
       setError(t("setup.nameRequired"));
       return;
     }
+    if (findStopMissingReservationTime([stopForm])) {
+      setError(t("setup.reservationTimeRequired", { name: stopForm.name.trim() }));
+      return;
+    }
 
     setError("");
 
@@ -667,23 +672,9 @@ export function SetupPage() {
     setOptimizeError("");
   }
 
-  function handleStopDayChange(stop: SetupPlannerStop, day: number | null) {
-    const selection = selectStopDayKeepingTime(day);
-    setPlannedStops((current) => current.map((item) => item.id === stop.id ? { ...item, ...selection } : item));
-    setDayExpanded(getStopDisplayDay({ ...stop, ...selection }, tripForm.days), true);
-    if (editingStopId === stop.id) {
-      setStopForm((current) => ({ ...current, ...selection }));
-    }
-    setOptimizeError("");
-  }
-
-  function handleStopTimeLockChange(stop: SetupPlannerStop, locked: boolean) {
-    const change = {
-      ...selectStopTimeLock(stop, locked),
-      visitTimeMode: locked ? "manual" as const : "auto" as const,
-    };
-    setPlannedStops((current) => current.map((item) => item.id === stop.id ? { ...item, ...change } : item));
-    if (change.dayNumber !== undefined) setDayExpanded(getStopDisplayDay({ ...stop, ...change }, tripForm.days), true);
+  function handleStopScheduleChange(stop: SetupPlannerStop, change: ReturnType<typeof stopDayChange>) {
+    setPlannedStops((current) => applyStopSchedule(current, stop.id, change, tripForm.days));
+    setDayExpanded(getStopDisplayDay({ ...stop, ...change }, tripForm.days), true);
     if (editingStopId === stop.id) {
       setStopForm((current) => ({ ...current, ...change }));
     }
@@ -717,6 +708,11 @@ export function SetupPage() {
     const outOfRangeStop = sortedStops.find((stop) => (getStopDisplayDay(stop, tripForm.days) ?? 1) > tripForm.days);
     if (outOfRangeStop) {
       setOptimizeError(t("setup.lockedDayOutOfRange", { name: outOfRangeStop.name }));
+      return;
+    }
+    const untimedStop = findStopMissingReservationTime(sortedStops);
+    if (untimedStop) {
+      setOptimizeError(t("setup.reservationTimeRequired", { name: untimedStop.name }));
       return;
     }
 
@@ -1099,7 +1095,7 @@ export function SetupPage() {
                 <StopDayChips
                   stop={stopForm}
                   days={dayNumbers}
-                  onChange={(day) => setStopForm((current) => ({ ...current, ...selectStopDayKeepingTime(day) }))}
+                  onChange={(day) => setStopForm((current) => ({ ...current, ...stopDayChange(day) }))}
                 />
               </div>
 
@@ -1114,7 +1110,7 @@ export function SetupPage() {
                         ? "visit-time-mode__button is-active"
                         : "visit-time-mode__button"
                     }
-                    onClick={() => setStopForm((current) => ({ ...current, visitTimeMode: "auto", timeLocked: 0 }))}
+                    onClick={() => setStopForm((current) => ({ ...current, ...stopTimeLockChange(current, false) }))}
                   >
                     {t("setup.auto")}
                   </button>
@@ -1217,14 +1213,18 @@ export function SetupPage() {
                             editing={editingStopId === stop.id}
                             onEdit={handleEditStop}
                             onDelete={handleDeleteStop}
-                          >
-                            <StopDayChips stop={stop} days={dayNumbers} compact onChange={(day) => handleStopDayChange(stop, day)} />
-                            <StopTimeLockControl
-                              stop={stop}
-                              onLockChange={(locked) => handleStopTimeLockChange(stop, locked)}
-                              onTimeChange={(time) => handleStopTimeChange(stop, time)}
-                            />
-                          </TimelineStopCard>
+                            renderTime={(label) => (
+                              <StopSchedulePopover
+                                stop={stop}
+                                days={dayNumbers}
+                                onDayChange={(day) => handleStopScheduleChange(stop, stopDayChange(day))}
+                                onLockChange={(locked) => handleStopScheduleChange(stop, stopTimeLockChange(stop, locked))}
+                                onTimeChange={(time) => handleStopTimeChange(stop, time)}
+                              >
+                                {label}
+                              </StopSchedulePopover>
+                            )}
+                          />
                         ))}
                       </div>
                     </section>

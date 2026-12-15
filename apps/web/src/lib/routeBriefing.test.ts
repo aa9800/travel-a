@@ -156,3 +156,17 @@ test("builds a reservation wait line instead of reading a missing meal key", () 
     { key: "planner.briefing.waitReservation", params: { name: "Bistro", time: "13:00", duration: "45분" } },
   ]);
 });
+
+test("names the stop and time when a reservation time lock was not applied", () => {
+  const note = {
+    kind: "briefing" as const,
+    day: 2,
+    stopId: "x",
+    message: "기존 설명",
+    noteKind: "fixed_time_ignored" as const,
+    details: { placeName: "Bistro", time: "23:30" },
+  };
+  assert.deepEqual(buildServerBriefingLines([note], null, "ko"), [
+    { key: "planner.briefing.fixedTimeIgnored", params: { name: "Bistro", time: "23:30" } },
+  ]);
+});

@@ -77,6 +77,7 @@ type BriefingNoteDetails = {
   walk: { km: number };
   overtime: { endTime: string; minutes: number };
   walk_over: { km: number; capKm: number; suggestTransit: boolean };
+  fixed_time_ignored: { placeName: string; time: string };
 };
 
 export type PlannerBriefingNote = {

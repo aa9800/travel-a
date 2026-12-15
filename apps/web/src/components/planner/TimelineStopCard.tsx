@@ -1,11 +1,12 @@
 import { useLanguage, useT } from "@/i18n/LanguageProvider";
 import type { CSSProperties, ReactNode } from "react";
-import { Clock3, Info, Lock, Navigation, PencilLine, Trash2 } from "lucide-react";
+import { Clock3, Info, Lock, Navigation, PencilLine, Pin, Trash2 } from "lucide-react";
 import type { PlannerStop } from "@travel/shared";
 import type { DayAccent } from "@/lib/dayAccent";
 import { formatDuration } from "@/lib/duration";
 import type { TimelineFreeTime } from "@/lib/plannerTimeline";
-import { getReservationTime, type StopTimeLock } from "@/lib/stopTimeLock";
+import { getStopPin } from "@/lib/stopPin";
+import type { StopTimeLock } from "@/lib/stopTimeLock";
 
 type TimelineStopCardProps = {
   stop: PlannerStop & StopTimeLock;
@@ -15,9 +16,9 @@ type TimelineStopCardProps = {
   moveMinutes: number | null;
   freeTime?: TimelineFreeTime | null;
   parkingHint?: string | null;
-  dayLocked?: boolean;
   unscheduled?: boolean;
-  children?: ReactNode;
+  /** Wraps the row's time label, e.g. in a control that edits the schedule. */
+  renderTime?: (label: ReactNode) => ReactNode;
   accent?: DayAccent | null;
   onEdit?: (stop: PlannerStop) => void;
   onDelete?: (stop: PlannerStop) => void;
@@ -40,9 +41,8 @@ export function TimelineStopCard({
   moveMinutes,
   freeTime = null,
   parkingHint = null,
-  dayLocked = false,
   unscheduled = false,
-  children,
+  renderTime,
   accent = null,
   onEdit,
   onDelete,
@@ -59,11 +59,31 @@ export function TimelineStopCard({
   const t = useT();
   const [lang] = useLanguage();
   const stay = t("planner.stop.stay", { duration: formatDuration(stop.stayMinutes, lang) });
-  const reservation = getReservationTime(stop);
-  const hasMetadata = Boolean(stop.address || stop.distanceKm || stop.forked || dayLocked || reservation || parkingHint);
+  const pin = getStopPin(stop);
+  const hasMetadata = Boolean(stop.address || stop.distanceKm || stop.forked || parkingHint);
   const editLabel = t("setup.editStopLabel", { name: stop.name });
   const deleteLabel = t("setup.deleteStopLabel", { name: stop.name });
   const detailLabel = t("planner.stop.detailLabel", { name: stop.name });
+  const timeLabel = (
+    <span className="timeline-stop__time">
+      {pin?.kind === "time" ? (
+        <span className="status-chip status-chip--pin">
+          <Lock size={12} aria-hidden="true" />
+          <time dateTime={pin.time}>{t("planner.stop.timeLocked", { time: pin.time })}</time>
+        </span>
+      ) : unscheduled ? (
+        <span>{t("planner.stop.unscheduled")}</span>
+      ) : (
+        <time>{stop.time}</time>
+      )}
+      {pin?.kind === "day" ? (
+        <span className="status-chip status-chip--pin" title={t("planner.stop.dayLockedTitle", { day: pin.day })}>
+          <Pin size={12} aria-hidden="true" />
+          {t("planner.stop.dayLocked", { day: pin.day })}
+        </span>
+      ) : null}
+    </span>
+  );
   const style = {
     "--timeline-accent": accent?.solid ?? "#0f172a",
     "--timeline-accent-deep": accent?.deep ?? "#1d4ed8",
@@ -83,6 +103,7 @@ export function TimelineStopCard({
           draggable ? "is-draggable" : "",
           dragging ? "is-dragging" : "",
           dropTarget ? "is-drop-target" : "",
+          pin ? "is-pinned" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -106,7 +127,7 @@ export function TimelineStopCard({
       >
         <div className="timeline-stop__heading">
           <h3 title={stop.name}>{stop.name}</h3>
-          {unscheduled ? <span>{t("planner.stop.unscheduled")}</span> : <time>{stop.time}</time>}
+          {renderTime ? renderTime(timeLabel) : timeLabel}
           <span>{stay}</span>
         </div>
 
@@ -115,20 +136,12 @@ export function TimelineStopCard({
             {stop.address ? <span className="timeline-stop__address" title={stop.address}>{stop.address}</span> : null}
             {stop.distanceKm ? <span>{t("planner.stop.distance", { km: stop.distanceKm.toFixed(1) })}</span> : null}
             {stop.forked ? <span className="status-chip">{t("planner.stop.forked")}</span> : null}
-            {dayLocked ? <span className="status-chip">{t("planner.stop.dayLocked")}</span> : null}
-            {reservation ? (
-              <span className="status-chip status-chip--reservation">
-                <Lock size={12} aria-hidden="true" />
-                {t("planner.stop.timeLocked", { time: reservation })}
-              </span>
-            ) : null}
             {parkingHint ? <span className="status-chip">{parkingHint}</span> : null}
           </div>
         ) : null}
 
-        {children || onOpenDetail || onEdit || onDelete ? (
+        {onOpenDetail || onEdit || onDelete ? (
           <div className="timeline-stop__controls">
-            {children}
             {onOpenDetail ? (
               <button type="button" className="timeline-stop__icon-button" aria-label={detailLabel} title={detailLabel} onClick={() => onOpenDetail(stop)}>
                 <Info size={15} aria-hidden="true" />

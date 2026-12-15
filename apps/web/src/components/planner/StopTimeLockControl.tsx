@@ -1,6 +1,6 @@
-import { Lock, LockOpen } from "lucide-react";
 import type { PlannerStop } from "@travel/shared";
 import { useT } from "@/i18n/LanguageProvider";
+import { getTimeOptions, joinTime, splitTime } from "@/lib/stopPin";
 import { getReservationTime, type StopTimeLock } from "@/lib/stopTimeLock";
 
 type StopTimeLockControlProps = {
@@ -9,36 +9,50 @@ type StopTimeLockControlProps = {
   onTimeChange: (time: string) => void;
 };
 
-/** Pins a stop to its reserved time; the time can be changed while it is locked. */
+const HHMM = /^\d{2}:\d{2}$/;
+
+/** Pins a stop to its reserved time; a 24-hour picker sets the time while it is locked. */
 export function StopTimeLockControl({ stop, onLockChange, onTimeChange }: StopTimeLockControlProps) {
   const t = useT();
-  const reservation = getReservationTime(stop);
   const locked = stop.timeLocked === 1;
-  const label = t("setup.timeLockLabel", { name: stop.name });
+  const shown = getReservationTime(stop) ?? (HHMM.test(stop.time) ? stop.time : null);
+  const { hour, minute } = splitTime(shown);
+  const { hours, minutes } = getTimeOptions(shown);
+  const timeLabel = t("setup.timeLockInputLabel", { name: stop.name });
 
   return (
-    <div className="setup-day-picker setup-day-picker--compact">
+    <div className="stop-schedule__time">
       <button
         type="button"
-        className={`visit-time-mode__button${locked ? " is-active" : ""}`}
+        className="stop-schedule__switch"
         aria-pressed={locked}
-        aria-label={label}
-        title={label}
+        aria-label={t("setup.timeLockLabel", { name: stop.name })}
         onClick={() => onLockChange(!locked)}
       >
-        {locked ? <Lock size={13} aria-hidden="true" /> : <LockOpen size={13} aria-hidden="true" />}
-        {t("setup.timeLock")}
+        <span>{t("setup.timeLock")}</span>
+        <span className="stop-schedule__switch-track" aria-hidden="true" />
       </button>
-      {locked ? (
-        <input
-          type="time"
-          value={reservation ?? ""}
-          aria-label={t("setup.timeLockInputLabel", { name: stop.name })}
-          onChange={(event) => {
-            if (event.target.value) onTimeChange(event.target.value);
-          }}
-        />
-      ) : null}
+      <div className="stop-schedule__clock" role="group" aria-label={timeLabel}>
+        <select
+          value={hour}
+          disabled={!locked}
+          aria-label={`${timeLabel} ${t("setup.hour")}`}
+          onChange={(event) => onTimeChange(joinTime(event.target.value, minute || "00"))}
+        >
+          {hour ? null : <option value="">--</option>}
+          {hours.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+        <span aria-hidden="true">:</span>
+        <select
+          value={minute}
+          disabled={!locked || !hour}
+          aria-label={`${timeLabel} ${t("setup.minute")}`}
+          onChange={(event) => onTimeChange(joinTime(hour, event.target.value))}
+        >
+          {minute ? null : <option value="">--</option>}
+          {minutes.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </div>
     </div>
   );
 }
