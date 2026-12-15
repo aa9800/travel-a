@@ -86,3 +86,38 @@ test("duplicate ids are queried once", async () => {
   await loadPlaceProfiles(connection, [7, "7", " 7 "]);
   assert.deepEqual(connection.calls[0].params, [["7"]]);
 });
+
+test("a user copy without its own profile uses the public place with the same provider id", async () => {
+  const calls = [];
+  const connection = {
+    async query(sql, params) {
+      calls.push(sql);
+      if (/FROM place_opening_hours/.test(sql)) {
+        const ids = params[0].map(String);
+        return [[{ place_id: 22001, weekday: 0, open_minute: 600, close_minute: 1080 }].filter((row) => ids.includes(String(row.place_id)))];
+      }
+      if (/source_type <> 'user'/.test(sql)) {
+        return [[{ id: 22001, provider: "kakao", provider_place_id: "k1", category_key: "restaurant", cuisine: "korean", meal_fit: "lunch", typical_stay_minutes: 60, hours_known: 1 }]];
+      }
+      if (/FROM places p/.test(sql)) {
+        return [[
+          { id: 9001, provider: "kakao", provider_place_id: "k1", category_key: "restaurant", profile_place_id: null, cuisine: null, meal_fit: null, typical_stay_minutes: null, hours_known: null },
+          { id: 9002, provider: "kakao", provider_place_id: "k2", category_key: "cafe", profile_place_id: null, cuisine: null, meal_fit: null, typical_stay_minutes: null, hours_known: null },
+        ]];
+      }
+      throw new Error(`unexpected query: ${sql}`);
+    },
+  };
+  const profiles = await loadPlaceProfiles(connection, [9001, 9002]);
+  assert.deepEqual(profiles.get("9001"), {
+    placeId: "9001",
+    categoryKey: "restaurant",
+    cuisine: "korean",
+    mealFit: ["lunch"],
+    typicalStayMinutes: 60,
+    hoursKnown: true,
+    openingHours: [{ weekday: 0, open: 600, close: 1080 }],
+  });
+  assert.equal(profiles.get("9002").hoursKnown, false);
+  assert.deepEqual(profiles.get("9002").mealFit, []);
+});

@@ -26,6 +26,41 @@ function toPlaceIdStrings(placeIds) {
   return [...ids];
 }
 
+function providerKey(row) {
+  return row.provider && row.provider_place_id ? `${row.provider}:${row.provider_place_id}` : null;
+}
+
+// Public (non-user) places with a profile, keyed by provider id; the lowest id wins.
+async function loadPublicProfileSources(connection, rows) {
+  const keys = [...new Set(rows.map(providerKey).filter(Boolean))];
+  const sources = new Map();
+  if (keys.length === 0) return sources;
+  const pairs = keys.map((key) => key.split(/:(.*)/s).slice(0, 2));
+  const [sourceRows] = await connection.query(
+    `
+      SELECT
+        p.id,
+        p.provider,
+        p.provider_place_id,
+        p.category_key,
+        pp.cuisine,
+        pp.meal_fit,
+        pp.typical_stay_minutes,
+        pp.hours_known
+      FROM places p
+      INNER JOIN place_profiles pp ON pp.place_id = p.id
+      WHERE p.source_type <> 'user' AND (p.provider, p.provider_place_id) IN (?)
+      ORDER BY p.id
+    `,
+    [pairs],
+  );
+  for (const row of sourceRows) {
+    const key = providerKey(row);
+    if (!sources.has(key)) sources.set(key, row);
+  }
+  return sources;
+}
+
 // Returns Map<placeIdString, PlaceProfile> for every given id that exists in places. A place
 // without a profile row gets empty defaults; opening hours are listed only when hoursKnown.
 export async function loadPlaceProfiles(connection, placeIds) {
@@ -40,7 +75,10 @@ export async function loadPlaceProfiles(connection, placeIds) {
     `
       SELECT
         p.id,
+        p.provider,
+        p.provider_place_id,
         p.category_key,
+        pp.place_id AS profile_place_id,
         pp.cuisine,
         pp.meal_fit,
         pp.typical_stay_minutes,
@@ -52,21 +90,30 @@ export async function loadPlaceProfiles(connection, placeIds) {
     [ids],
   );
 
+  // Saving a searched place into a trip creates a user copy with a new id. A copy without its own
+  // profile uses the profile (and hours) of the public place with the same provider id.
+  const sources = await loadPublicProfileSources(connection, rows.filter((row) => !row.profile_place_id));
+  // placeId -> id whose opening hours apply
+  const hoursFrom = new Map();
+
   for (const row of rows) {
-    profiles.set(String(row.id), {
+    const source = row.profile_place_id ? row : (sources.get(providerKey(row)) ?? row);
+    const profile = {
       placeId: String(row.id),
-      categoryKey: row.category_key,
-      cuisine: row.cuisine ?? null,
-      mealFit: parseMealFit(row.meal_fit),
-      typicalStayMinutes: row.typical_stay_minutes === null || row.typical_stay_minutes === undefined
+      categoryKey: source.category_key ?? row.category_key,
+      cuisine: source.cuisine ?? null,
+      mealFit: parseMealFit(source.meal_fit),
+      typicalStayMinutes: source.typical_stay_minutes === null || source.typical_stay_minutes === undefined
         ? null
-        : Number(row.typical_stay_minutes),
-      hoursKnown: Number(row.hours_known ?? 0) === 1,
+        : Number(source.typical_stay_minutes),
+      hoursKnown: Number(source.hours_known ?? 0) === 1,
       openingHours: [],
-    });
+    };
+    profiles.set(profile.placeId, profile);
+    if (profile.hoursKnown) hoursFrom.set(profile.placeId, String(source.id));
   }
 
-  const knownIds = [...profiles.values()].filter((profile) => profile.hoursKnown).map((profile) => profile.placeId);
+  const knownIds = [...new Set(hoursFrom.values())];
 
   if (knownIds.length === 0) {
     return profiles;
@@ -82,12 +129,16 @@ export async function loadPlaceProfiles(connection, placeIds) {
     [knownIds],
   );
 
-  for (const row of hourRows) {
-    profiles.get(String(row.place_id))?.openingHours.push({
-      weekday: Number(row.weekday),
-      open: Number(row.open_minute),
-      close: Number(row.close_minute),
-    });
+  for (const [placeId, sourceId] of hoursFrom) {
+    const profile = profiles.get(placeId);
+    for (const row of hourRows) {
+      if (String(row.place_id) !== sourceId) continue;
+      profile.openingHours.push({
+        weekday: Number(row.weekday),
+        open: Number(row.open_minute),
+        close: Number(row.close_minute),
+      });
+    }
   }
 
   return profiles;
