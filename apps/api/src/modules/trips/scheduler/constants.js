@@ -1,9 +1,9 @@
 // Objective weights and scheduling defaults. Lower total cost is better.
 // Units: per minute, per km or per occurrence as named.
 
-// Travel and the meal weights (meal fit, spacing and meal breaks) were doubled together (2026-12-15): meals keep their trade-off
-// against travel, while waiting, overtime and day balance weigh less against travel. On dev seed
-// 7100 travel went from 1.058x to 1.021x the old optimizer (median; p90 1.375x -> 1.289x).
+// Travel, meal (fit, spacing, breaks) and day-balance weights were doubled together on 2026-12-15.
+// Dev seed 7100 against the old optimizer: travel median 1.058x -> 1.025x (p90 1.375x -> 1.306x),
+// meal-fit gain +0.297 -> +0.326, trips with a 3+ stop gap between days 7 -> 9 (old optimizer 18).
 export const W_TRAVEL_PER_MINUTE = 2;
 // A visit that cannot start and finish inside opening hours. Effectively forbidden.
 export const W_CLOSED_VISIT = 100000;
@@ -39,7 +39,7 @@ export const W_FIRST_WAIT_EXCESS_PER_MINUTE = 0.75;
 // A daytime bar visit can justify a short detour to reach it after 17:00.
 export const W_BAR_BEFORE_EVENING = 30;
 // Moving one stop from a 7-stop day to a 3-stop day saves 30 travel minutes.
-export const W_DAY_IMBALANCE = 5;
+export const W_DAY_IMBALANCE = 10;
 // Per stop left out of the schedule.
 export const W_UNSCHEDULED = 2500;
 
