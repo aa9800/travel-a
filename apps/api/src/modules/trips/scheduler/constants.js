@@ -1,18 +1,21 @@
 // Objective weights and scheduling defaults. Lower total cost is better.
 // Units: per minute, per km or per occurrence as named.
 
-export const W_TRAVEL_PER_MINUTE = 1;
+// Travel and the meal weights below were doubled together (2026-12-15): meals keep their trade-off
+// against travel, while waiting, overtime and day balance weigh less against travel. On dev seed
+// 7100 travel went from 1.058x to 1.021x the old optimizer (median; p90 1.375x -> 1.289x).
+export const W_TRAVEL_PER_MINUTE = 2;
 // A visit that cannot start and finish inside opening hours. Effectively forbidden.
 export const W_CLOSED_VISIT = 100000;
 // Matching a restaurant can fill a slot and remove an off-time visit. Cap their
 // combined reward at 30 travel minutes before any other itinerary changes.
-export const W_MEAL_MISS = 10;
-export const W_MEAL_OFF_TIME = 20;
+export const W_MEAL_MISS = 20;
+export const W_MEAL_OFF_TIME = 40;
 // An hour from the preferred time within a valid meal window costs six minutes.
-export const W_MEAL_DEVIATION_PER_MINUTE = 0.1;
+export const W_MEAL_DEVIATION_PER_MINUTE = 0.2;
 // Give a modest preference to breaking up restaurant visits and spacing meals.
-export const W_CONSECUTIVE_MEAL = 28;
-export const W_MEAL_TOO_SOON = 20;
+export const W_CONSECUTIVE_MEAL = 56;
+export const W_MEAL_TOO_SOON = 40;
 // Cafe timing is a secondary preference. An hour from its target costs three minutes.
 export const W_CAFE_AFTER_MEAL = 8;
 export const W_CAFE_DEVIATION_PER_MINUTE = 0.05;
