@@ -23,8 +23,16 @@ function getMealWait(
   return label === "저녁" ? "dinner" : label === "점심" ? "lunch" : "meal";
 }
 
+/** A stop edited in setup has no calculated travel until the trip is optimized. */
+export type TimelineStop = PlannerStop & { travelPending?: boolean };
+
+export function getVisitStops<Stop extends PlannerStop>(stops: readonly Stop[], unscheduledIds: readonly string[] = []) {
+  const unscheduled = new Set(unscheduledIds);
+  return stops.filter((stop) => !unscheduled.has(stop.id));
+}
+
 export function buildTimelineLegs(
-  stops: PlannerStop[],
+  stops: TimelineStop[],
   segments: PlannerRouteSegment[],
   notes: readonly PlannerBriefingNote[] = [],
   unscheduledIds: string[] = [],
@@ -33,8 +41,7 @@ export function buildTimelineLegs(
   const waitsByStopId = new Map(notes.flatMap((note) =>
     note.noteKind === "wait" && note.stopId ? [[note.stopId, note] as const] : [],
   ));
-  const unscheduled = new Set(unscheduledIds);
-  const visits = stops.filter((stop) => !unscheduled.has(stop.id));
+  const visits = getVisitStops(stops, unscheduledIds);
   const visitIndices = new Map(visits.map((stop, index) => [stop.id, index]));
 
   return stops.map((stop) => {
@@ -44,7 +51,7 @@ export function buildTimelineLegs(
     const incoming = visitIndex === undefined ? undefined : segmentsById.get(`${previous?.id ?? "start"}-${stop.id}`);
     const segment = next ? segmentsById.get(`${stop.id}-${next.id}`) : undefined;
     const parkAndWalk = incoming?.mode === "car" && segment?.mode === "walk";
-    const travelMinutes = segment?.travelMinutes ?? next?.travelMinutes ?? null;
+    const travelMinutes = segment?.travelMinutes ?? (next?.travelPending ? null : next?.travelMinutes) ?? null;
     let freeTime: TimelineFreeTime | null = null;
 
     if (next && travelMinutes !== null && travelMinutes >= 0) {

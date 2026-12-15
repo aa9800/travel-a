@@ -56,7 +56,7 @@ export function JourneyAnchorCard({
         <div className="timeline-stop__details">
           {address ? <span>{address}</span> : null}
           <span className="status-chip status-chip--anchor">
-            <MapPin size={12} />
+            <MapPin size={12} aria-hidden="true" />
             {chipLabel ?? t("planner.anchor.optimizeStart")}
           </span>
         </div>
@@ -64,7 +64,7 @@ export function JourneyAnchorCard({
 
       {showConnector ? (
         <div className="timeline-stop__move">
-          <Navigation size={12} />
+          <Navigation size={12} aria-hidden="true" />
           {moveModeLabel ? `${moveModeLabel} · ` : ""}
           {t("planner.move", { duration: formatDuration(moveMinutes, lang) })}
         </div>

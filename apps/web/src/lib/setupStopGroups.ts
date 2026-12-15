@@ -29,3 +29,19 @@ export function getSetupDayGroups<Stop extends SetupDayStop>(stops: readonly Sto
 export function isSetupDayOpen(stopCount: number, expanded?: boolean) {
   return expanded ?? stopCount > 0;
 }
+
+type SetupOrderedStop = SetupDayStop & { id: string };
+
+/** The next `stopOrder` inside the candidate's day; an edited stop keeps its slot while its day is unchanged. */
+export function getStopOrderInDay(
+  stops: readonly SetupOrderedStop[],
+  candidate: Pick<PlannerStop, "categoryKey" | "dayNumber" | "dayLocked">,
+  days: number,
+  editingId?: string,
+) {
+  const day = getStopDisplayDay(candidate, days);
+  const sameDay = stops.filter((stop) => getStopDisplayDay(stop, days) === day);
+  const current = sameDay.find((stop) => stop.id === editingId);
+  if (current?.stopOrder !== undefined) return current.stopOrder;
+  return Math.max(0, ...sameDay.filter((stop) => stop.id !== editingId).map((stop) => stop.stopOrder ?? 0)) + 1;
+}

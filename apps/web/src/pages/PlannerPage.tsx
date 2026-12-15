@@ -21,8 +21,8 @@ import { DAY_LINE_VARS, getDayAccent } from "@/lib/dayAccent";
 import { PlaceDetailSheet } from "@/components/places/PlaceDetailSheet";
 import type { PlaceDetail } from "@/lib/placesApi";
 import { reorderStops } from "@/lib/plannerPreview";
-import { buildTimelineLegs } from "@/lib/plannerTimeline";
-import { buildRouteBriefing } from "@/lib/routeBriefing";
+import { buildTimelineLegs, getVisitStops } from "@/lib/plannerTimeline";
+import { buildRouteBriefing, narrowUnscheduledToStops } from "@/lib/routeBriefing";
 import { isStopDayFixed } from "@/lib/stopDaySelection";
 import { fetchSession } from "@/lib/authApi";
 import {
@@ -387,6 +387,8 @@ export function PlannerPage() {
   const timelineLegs = buildTimelineLegs(
     currentStops, currentRouteSegments, tripDetail?.briefingNotes, unscheduledIds,
   );
+  const visitStops = getVisitStops(currentStops, unscheduledIds);
+  const dayUnscheduled = narrowUnscheduledToStops(tripDetail?.unscheduled, currentStops);
   const startPoint = tripDetail?.tripConfig.startPoint ?? null;
   const startSegment = currentRouteSegments.find(({ id }) => id.startsWith("start-"));
   const displayStopsCount = currentStops.length;
@@ -406,9 +408,10 @@ export function PlannerPage() {
     routeSegments: currentRouteSegments,
     startPoint,
     carriedOver: isCarryOverStart,
+    unscheduledIds,
   });
   const hasBriefing = displayStopsCount > 0 || Boolean(
-    tripDetail?.briefingNotes?.length || tripDetail?.unscheduled?.stopIds.length,
+    tripDetail?.briefingNotes?.length || dayUnscheduled,
   );
 
   return (
@@ -508,9 +511,9 @@ export function PlannerPage() {
                     title={startPoint.name}
                     address={startPoint.address}
                     index="S"
-                    showConnector={currentStops.length > 0}
+                    showConnector={visitStops.length > 0}
                     moveModeLabel={getSegmentModeLabel(startSegment?.mode)}
-                    moveMinutes={startSegment?.travelMinutes ?? currentStops[0]?.travelMinutes}
+                    moveMinutes={startSegment?.travelMinutes ?? visitStops[0]?.travelMinutes}
                     accent={selectedDayAccent}
                     label={isCarryOverStart ? t("planner.anchor.carryOver") : t("planner.anchor.start")}
                     statusLabel={isCarryOverStart ? t("planner.anchor.linked") : t("planner.anchor.fixed")}
@@ -568,7 +571,7 @@ export function PlannerPage() {
                 briefing={routeBriefing}
                 dayNumber={tripDetail.selectedDayNumber}
                 notes={tripDetail.briefingNotes}
-                unscheduled={tripDetail.unscheduled}
+                unscheduled={dayUnscheduled}
               />
             ) : null}
           </article>

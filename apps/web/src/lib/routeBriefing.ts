@@ -2,6 +2,7 @@
 
 import type { PlannerStop } from "@travel/shared";
 import type { Language, TranslateParams } from "@/i18n/LanguageProvider";
+import { getVisitStops } from "./plannerTimeline.ts";
 import type { PlannerBriefingNote, PlannerRouteSegment, PlannerUnscheduled, TripLocationPoint } from "@/lib/tripsApi";
 import { en } from "../i18n/en.ts";
 import { ko, type MessageKey } from "../i18n/ko.ts";
@@ -21,6 +22,8 @@ type RouteBriefingInput = {
   routeSegments: PlannerRouteSegment[];
   startPoint: TripLocationPoint | null;
   carriedOver: boolean;
+  /** Stops the scheduler could not place; they are not visits. */
+  unscheduledIds?: readonly string[];
 };
 
 const toNumber = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
@@ -33,13 +36,15 @@ export function buildRouteBriefing({
   routeSegments,
   startPoint,
   carriedOver,
+  unscheduledIds = [],
 }: RouteBriefingInput): RouteBriefing {
+  const visits = getVisitStops(stops, unscheduledIds);
   const legs = routeSegments.length > 0
     ? routeSegments.map((segment) => ({
         distanceKm: toNumber(segment.distanceKm),
         minutes: toNumber(segment.travelMinutes),
       }))
-    : stops.map((stop) => ({
+    : visits.map((stop) => ({
         distanceKm: toNumber(stop.distanceKm),
         minutes: toNumber(stop.travelMinutes),
       }));
@@ -61,10 +66,27 @@ export function buildRouteBriefing({
   }
 
   return {
-    stopCount: stops.length,
+    stopCount: visits.length,
     travel: distanceKm > 0 || minutes > 0 ? { distanceKm, minutes } : null,
     longestLeg,
     start: startPoint?.name ? { name: startPoint.name, carriedOver } : null,
+  };
+}
+
+/** The trip-wide unscheduled list, cut down to the stops shown for the selected day. */
+export function narrowUnscheduledToStops(
+  unscheduled: PlannerUnscheduled | null | undefined,
+  stops: readonly PlannerStop[],
+): PlannerUnscheduled | null {
+  if (!unscheduled) return null;
+  const dayIds = new Set(stops.map(({ id }) => id));
+  const keep = unscheduled.stopIds.map((id) => dayIds.has(id));
+  if (!keep.includes(true)) return null;
+  const named = unscheduled.stopNames?.length === unscheduled.stopIds.length;
+  return {
+    ...unscheduled,
+    stopIds: unscheduled.stopIds.filter((_, index) => keep[index]),
+    stopNames: named ? unscheduled.stopNames?.filter((_, index) => keep[index]) : undefined,
   };
 }
 

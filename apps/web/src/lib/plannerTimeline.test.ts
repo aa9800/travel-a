@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PlannerStop } from "@travel/shared";
 import type { PlannerRouteSegment } from "@/lib/tripsApi";
-import { buildTimelineLegs } from "./plannerTimeline.ts";
+import { buildTimelineLegs, getVisitStops, type TimelineStop } from "./plannerTimeline.ts";
 
-const stop = (id: string, time: string, fields: Partial<PlannerStop> = {}) =>
+const stop = (id: string, time: string, fields: Partial<TimelineStop> = {}) =>
   ({ id, time, stayMinutes: 60, travelMinutes: 0, ...fields }) as PlannerStop;
 
 const segment = (id: string, mode: string, travelMinutes = 10): PlannerRouteSegment =>
@@ -69,4 +69,18 @@ test("places incoming travel times between the correct visit cards, skipping unp
   ];
   const legs = buildTimelineLegs(stops, [], [], ["unplaced"]);
   assert.deepEqual(legs.slice(0, 3).map(({ travelMinutes }) => travelMinutes), [8, 15, null]);
+});
+
+test("does not show a leg to a stop whose travel is not calculated yet", () => {
+  const stops = [
+    stop("a", "10:00", { travelMinutes: 0 }),
+    stop("new", "자동 배정", { travelMinutes: 0, travelPending: true }),
+  ];
+  assert.equal(buildTimelineLegs(stops, [])[0].travelMinutes, null);
+  assert.equal(buildTimelineLegs(stops, [segment("a-new", "car", 12)])[0].travelMinutes, 12);
+});
+
+test("lists only the placed stops as visits", () => {
+  const stops = [stop("a", "10:00"), stop("x", "10:00"), stop("b", "11:00")];
+  assert.deepEqual(getVisitStops(stops, ["x"]).map(({ id }) => id), ["a", "b"]);
 });
