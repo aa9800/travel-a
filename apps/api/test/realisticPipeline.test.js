@@ -184,7 +184,7 @@ test("realistic pipeline saves reassigned dates, visits, unplaced stops and brie
   assert.equal(detail.tripConfig.startPoint.name, sundayStop.name);
   // Day 2 starts at the lodging of night 1, and says so.
   assert.equal(detail.tripConfig.startPoint.kind, "lodging");
-  assert.match(calls.find(({ sql }) => /td.day_number < \?/.test(sql)).sql, /ORDER BY \(p\.category_key = 'lodging'\) DESC/);
+  assert.match(calls.find(({ sql }) => /td.day_number < \?/.test(sql)).sql, /ORDER BY \(ts\.category_key = 'lodging'\) DESC/);
   assert.deepEqual(detail.insights, []);
   assert.ok(detail.briefingNotes.every(({ kind, day }) => kind === "briefing" && day === 2));
   assert.deepEqual(detail.briefingNotes.find(({ noteKind }) => noteKind === "meal")?.details, {

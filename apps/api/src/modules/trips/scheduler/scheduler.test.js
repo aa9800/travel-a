@@ -762,9 +762,9 @@ test("each day ends at the night's lodging and the next day starts there", () =>
     const expected = far.has(`H-${stops[0].id}`) ? 40 : 10;
     assert.equal(stops[0].travelMinutesFromPrev, expected);
   }
-  // Travel includes the way back to the lodging on nights 2 and 3 as well.
+  // Travel includes the way back to the lodging on night 2; the last day does not go back.
   const legTo = (from) => (far.has(`${from}-H`) ? 40 : 10);
-  const returns = [second, third]
+  const returns = [second]
     .filter(({ stops }) => stops.length > 0)
     .reduce((sum, { stops }) => sum + legTo(stops.at(-1).id), 0);
   const legs = result.days.flatMap(({ stops }) => stops).reduce((sum, stop) => sum + stop.travelMinutesFromPrev, 0);
@@ -786,4 +786,14 @@ test("a manual order keeps the night's lodging last", () => {
   const result = scheduleOrderedTrip(input, [["A", "H", "B"]]);
   assert.deepEqual(result.days[0].stops.map(({ id }) => id), ["A", "B", "H"]);
   assert.equal(result.days[0].stops[2].arrive, result.days[0].stops[1].depart + 10);
+});
+
+test("the last day does not go back to a lodging booked for earlier nights", () => {
+  const input = inputFor(
+    [{ id: "A" }, { id: "B" }, { id: "H", categoryKey: "lodging", fixedDay: 1 }],
+    { days: [day(0), day(1)], leg: () => 10 },
+  );
+  const model = buildModel(input);
+  assert.equal(model.nights[0].id, "H");
+  assert.equal(model.nights[1], null);
 });

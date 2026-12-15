@@ -55,7 +55,8 @@ async function buildRealisticPlan(
       name: stop.name,
       lat: stop.lat,
       lng: stop.lng,
-      categoryKey: profile?.categoryKey ?? stop.category_key,
+      // The trip stop marks the lodging; the profile category never overrides it.
+      categoryKey: isLodgingStop(stop) ? "lodging" : (profile?.categoryKey ?? stop.category_key),
       profile,
       stayMinutes: Number(stop.stay_minutes) || profile?.typicalStayMinutes || 60,
       fixedDay: isFixedDayStop(stop) ? dayIndexById.get(String(stop.trip_day_id)) + 1 : undefined,

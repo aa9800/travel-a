@@ -124,7 +124,8 @@ export function buildModel(input) {
   const mode = input.mode === "transit" || input.mode === "car" ? input.mode : "walk";
   const stopsInput = Array.isArray(input.stops) ? input.stops : [];
   // The last lodging pinned to a day is where that night is spent: the day ends there and the next
-  // day starts there. It is not a visit. A night without its own lodging stays at the previous one.
+  // day starts there. It is not a visit. A night without its own lodging stays at the previous one,
+  // except the last night of the trip.
   const lodgingByDay = new Map();
   for (const stop of stopsInput) {
     const fixedDay = Number(stop.fixedDay);
@@ -152,9 +153,11 @@ export function buildModel(input) {
   for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
     const own = lodgingByDay.get(dayIndex);
     const previous = nights[dayIndex - 1] ?? null;
+    // The last day ends at a lodging only if one is booked for that night.
+    const isLastDay = dayIndex === days.length - 1;
     nights.push(own
       ? { id: own.id, matrixIndex: indexById.get(String(own.id)), own: true }
-      : previous && { ...previous, own: false });
+      : (!isLastDay && previous) ? { ...previous, own: false } : null);
   }
   for (const place of places) {
     place.matrixIndex = indexById.get(String(place.id));

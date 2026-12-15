@@ -191,13 +191,13 @@ async function getSelectedDayStartPoint(
         p.address,
         p.lat,
         p.lng,
-        p.category_key
+        ts.category_key
       FROM trip_stops ts
       INNER JOIN trip_days td ON td.id = ts.trip_day_id
       INNER JOIN places p ON p.id = ts.place_id
       WHERE td.trip_id = ? AND td.day_number < ?
       ${excludeUnscheduled}
-      ORDER BY (p.category_key = 'lodging') DESC, td.day_number DESC, ts.stop_order DESC, ts.id DESC
+      ORDER BY (ts.category_key = 'lodging') DESC, td.day_number DESC, ts.stop_order DESC, ts.id DESC
       LIMIT 1
     `,
     [tripId, selectedDayNumber, ...unscheduledIds],
