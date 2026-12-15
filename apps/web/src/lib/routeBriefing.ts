@@ -119,12 +119,12 @@ export function buildServerBriefingLines(
       case "wait": {
         const { placeName: name, time, minutes, reason } = details;
         const params = { name, time, duration: formatDuration(minutes, lang) };
-        return reason === "opening"
-          ? { key: "planner.briefing.waitOpening", params }
-          : {
-              key: "planner.briefing.waitMeal",
-              params: { ...params, meal: dictionary[`planner.briefing.${reason}`].toLowerCase() },
-            };
+        if (reason === "opening") return { key: "planner.briefing.waitOpening", params };
+        if (reason === "reservation") return { key: "planner.briefing.waitReservation", params };
+        return {
+          key: "planner.briefing.waitMeal",
+          params: { ...params, meal: dictionary[`planner.briefing.${reason}`].toLowerCase() },
+        };
       }
       case "closed_day":
         return {

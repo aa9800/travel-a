@@ -853,6 +853,10 @@ button {
   background: var(--paper-sunk);
 }
 
+.status-chip--reservation {
+  gap: 4px;
+}
+
 .status-chip--anchor {
   gap: 6px;
   color: var(--d6);

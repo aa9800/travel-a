@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/http";
 import { translate } from "@/i18n/LanguageProvider";
 import type { PlaceCategoryKey, PlaceProvider, PlannerStop, TravelRegion } from "@travel/shared";
 import { API_BASE_URL } from "./authApi";
+import type { StopTimeLock } from "./stopTimeLock";
 
 type PlannerInsight = {
   iconKey: "footprints" | "clock";
@@ -71,7 +72,7 @@ export type MealSlot = "lunch" | "dinner";
 type BriefingNoteDetails = {
   meal: { placeName: string; meal: MealSlot; time: string };
   meal_missing: { count: number };
-  wait: { placeName: string; reason: MealSlot | "opening"; time: string; minutes: number };
+  wait: { placeName: string; reason: MealSlot | "opening" | "reservation"; time: string; minutes: number };
   closed_day: { placeName: string; closedWeekdays: readonly number[] };
   walk: { km: number };
   overtime: { endTime: string; minutes: number };
@@ -101,7 +102,7 @@ export type PlannerTripDetail = {
   tripConfig: PlannerTripConfig;
   days: PlannerDay[];
   selectedDayNumber: number;
-  stops: PlannerStop[];
+  stops: Array<PlannerStop & StopTimeLock>;
   summary: PlannerSummary;
   insights: PlannerInsight[];
   briefingNotes?: PlannerBriefingNote[];
@@ -127,6 +128,7 @@ export type TripPayload = {
 export type TripStopPayload = {
   dayNumber: number;
   dayLocked?: PlannerStop["dayLocked"];
+  timeLocked?: StopTimeLock["timeLocked"];
   name: string;
   categoryKey: PlaceCategoryKey;
   address?: string;
