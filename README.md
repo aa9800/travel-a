@@ -114,7 +114,9 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at-least-12-characters' node tools/c
 
 API keys are optional, and server keys (`apps/api/.env`, used for place resolution, Gemini, and car/taxi routing) are separate from browser map keys (`apps/web/.env`, used for map rendering and browser place search). Without a Gemini key, place extraction runs only the rule-based matcher on the subtitles (with a Gemini key, both Gemini and the rule-based matcher run and their candidates are merged). Without server route keys, car and taxi map segments use straight-line geometry. Without browser map keys, the web app falls back to the schematic route map. See `apps/api/.env.example` and `apps/web/.env.example`.
 
-Automatic itinerary optimization uses a local OSRM travel matrix with straight-line estimates when OSRM is unavailable. Set `TRIPFLOW_OPTIMIZER=legacy` to use the previous optimizer or `TRIPFLOW_MATRIX=estimate` to bypass OSRM and the matrix cache. Manual reordering uses the previous optimizer.
+Automatic itinerary optimization uses a local OSRM travel matrix with straight-line estimates when OSRM is unavailable (point `OSRM_CAR_URL` and `OSRM_FOOT_URL` in `apps/api/.env` at your OSRM servers; the defaults are listed in `apps/api/.env.example`). Set `TRIPFLOW_OPTIMIZER=legacy` to use the previous optimizer or `TRIPFLOW_MATRIX=estimate` to bypass OSRM and the matrix cache. Manual reordering keeps your order and falls back to the previous optimizer if the new one fails.
+
+Place profiles and opening hours come from `tools/places/`: run `build-profiles.mjs` first, then `import-tourapi.mjs` (needs `TOUR_API_KEY`, a data.go.kr service key for 한국관광공사 TourAPI 4.0).
 
 The scheduling integration, shared database access, and route segments live in `apps/api/src/modules/trips/` in `realisticPipeline.js`, `tripOptimizationStore.js`, `tripRouteInputs.js`, and `tripRouteSegments.js`. Both optimizers use the fallback formulas in `apps/api/src/modules/routing/travelEstimate.js`.
 
@@ -123,6 +125,11 @@ Kakao's JavaScript SDK does not accept `localhost` or `127.0.0.1` as a registere
 To stay within Google's monthly free tiers, the API enforces daily call caps that reset at US Pacific midnight (`America/Los_Angeles`). These caps apply only to server-side Google and Gemini calls; Kakao API calls and browser-side Google Maps/Places calls are outside the cap. Defaults (and hard ceilings of `floor(monthly free limit / 31)`) are Places `150` (ceiling `161`), Geocoding `300` (ceiling `322`), Routes `150` (ceiling `161`), and Gemini `200` (ceiling `200`). You can set each cap from `0` up to its ceiling with `API_DAILY_CAP_PLACES`, `API_DAILY_CAP_GEOCODING`, `API_DAILY_CAP_ROUTES`, and `API_DAILY_CAP_GEMINI`; values above the ceiling are clamped down. Once a cap is reached, that service's external request is skipped: Routes and Gemini use the same fallback as a missing key, while a reached Places cap still tries Geocoding (which has its own cap) before leaving the candidate unverified. To turn off all server-side Google place lookups, set `API_DAILY_CAP_PLACES=0` and `API_DAILY_CAP_GEOCODING=0`. Counts are stored in Redis when `REDIS_URL` is configured, and fall back to process memory otherwise (memory counts reset to `0` when the server restarts). If Redis fails or times out mid-day, each API process falls back to its in-memory counter starting from the highest Redis count it has observed that day (so a single server does not restart from `0`, but counts are not shared across multiple server instances or process restarts); the caps are a safeguard, not a billing guarantee.
 
 Gemini's free-tier daily limit is not published as a fixed number (Google AI Studio shows it per project), so the Gemini cap is only an app-side guard. Create the Gemini key in a project with no billing account linked: free-tier requests are never billed, and requests past Google's own free limit are rejected (HTTP 429) instead of charged.
+
+## Data sources
+
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). It is used for walking and driving times (OSRM) and for some opening hours and cuisine tags.
+- Opening hours for some places: 한국관광공사 TourAPI 4.0, via the [공공데이터포털](https://www.data.go.kr/).
 
 ## About this project
 

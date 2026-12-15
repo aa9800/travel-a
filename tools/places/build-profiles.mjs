@@ -5,6 +5,7 @@
 // object of the most similar name within 80 m; its opening_hours (when the parser understands it and it has no PH/SH rule)
 // and cuisine are used. cuisine / meal_fit / typical_stay_minutes come from lib/profileRules.mjs.
 // Rerunnable: each place's profile and hours are replaced.
+// This also removes hours from import-tourapi.mjs; rerun that afterwards (cached, no API calls).
 import mysql from "mysql2/promise";
 import net from "node:net";
 import { pathToFileURL } from "node:url";
