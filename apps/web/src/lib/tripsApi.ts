@@ -74,6 +74,8 @@ type BriefingNoteDetails = {
   wait: { placeName: string; reason: MealSlot | "opening"; time: string; minutes: number };
   closed_day: { placeName: string; closedWeekdays: readonly number[] };
   walk: { km: number };
+  overtime: { endTime: string; minutes: number };
+  walk_over: { km: number; capKm: number; suggestTransit: boolean };
 };
 
 export type PlannerBriefingNote = {

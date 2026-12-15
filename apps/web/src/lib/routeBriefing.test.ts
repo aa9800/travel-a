@@ -96,3 +96,17 @@ test("retains a legacy briefing message and gives a count when unscheduled names
     { key: "planner.briefing.unscheduledCount", params: { count: 1 } },
   ]);
 });
+
+test("builds overtime and walking-cap lines, suggesting transit only when asked", () => {
+  const line = { kind: "briefing" as const, day: 1, message: "기존 설명" };
+  const notes = [
+    { ...line, noteKind: "overtime", details: { endTime: "21:40", minutes: 40 } },
+    { ...line, noteKind: "walk_over", details: { km: 9.24, capKm: 8, suggestTransit: true } },
+    { ...line, noteKind: "walk_over", details: { km: 6.04, capKm: 5, suggestTransit: false } },
+  ] as const;
+  assert.deepEqual(buildServerBriefingLines(notes, null, "ko"), [
+    { key: "planner.briefing.overtime", params: { time: "21:40", duration: "40분" } },
+    { key: "planner.briefing.walkOverTransit", params: { km: "9.2", cap: "8.0" } },
+    { key: "planner.briefing.walkOver", params: { km: "6.0", cap: "5.0" } },
+  ]);
+});

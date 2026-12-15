@@ -115,6 +115,16 @@ export function buildServerBriefingLines(
         };
       case "walk":
         return { key: "planner.briefing.walk", params: { km: details.km.toFixed(1) } };
+      case "overtime":
+        return {
+          key: "planner.briefing.overtime",
+          params: { time: details.endTime, duration: formatDuration(details.minutes, lang) },
+        };
+      case "walk_over":
+        return {
+          key: details.suggestTransit ? "planner.briefing.walkOverTransit" : "planner.briefing.walkOver",
+          params: { km: details.km.toFixed(1), cap: details.capKm.toFixed(1) },
+        };
       default:
         return { text: message };
     }

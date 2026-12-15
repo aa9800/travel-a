@@ -16,12 +16,14 @@ export const W_MEAL_TOO_SOON = 20;
 // Cafe timing is a secondary preference. An hour from its target costs three minutes.
 export const W_CAFE_AFTER_MEAL = 8;
 export const W_CAFE_DEVIATION_PER_MINUTE = 0.05;
-// Per km walked above prefs.maxWalkKmPerDay on a day.
-export const W_WALK_OVER_PER_KM = 400;
+// Per km walked above prefs.maxWalkKmPerDay on a day. The cap is soft: ten km over costs as
+// much as leaving a stop out, so a stop is kept and the briefing suggests transit instead.
+export const W_WALK_OVER_PER_KM = 250;
 // Per minute the last departure is past day.endMinute, up to OVERTIME_SOFT_LIMIT_MINUTES.
 export const W_OVERTIME_PER_MINUTE = 20;
-// Per minute past day.endMinute beyond OVERTIME_SOFT_LIMIT_MINUTES.
-export const W_OVERTIME_EXCESS_PER_MINUTE = 500;
+// Per minute past day.endMinute beyond OVERTIME_SOFT_LIMIT_MINUTES. Running up to
+// OVERTIME_HARD_LIMIT_MINUTES late costs less than leaving one stop out (W_UNSCHEDULED).
+export const W_OVERTIME_EXCESS_PER_MINUTE = 30;
 // Waiting for a nearby place costs less than spending that time in transit.
 export const W_WAIT_PER_MINUTE = 0.2;
 // A meal break between visits can be spent at leisure once the day is under way.
@@ -39,6 +41,8 @@ export const W_DAY_IMBALANCE = 5;
 export const W_UNSCHEDULED = 2500;
 
 export const OVERTIME_SOFT_LIMIT_MINUTES = 30;
+// A day may not end later than this past day.endMinute; beyond it a stop is left out.
+export const OVERTIME_HARD_LIMIT_MINUTES = 90;
 export const FIRST_WAIT_GRACE_MINUTES = 30;
 export const MIN_MINUTES_AFTER_LUNCH = 240;
 // Tolerance for floating-point noise when adding fractional walking distances.

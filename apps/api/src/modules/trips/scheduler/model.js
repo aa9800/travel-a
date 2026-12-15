@@ -150,6 +150,7 @@ export function buildModel(input) {
     km: input.matrix?.km ?? [],
     // Walked km per leg: matrix.walkKm when given, else whole leg in walk mode, else 0.
     walkKm: input.matrix?.walkKm ?? (mode === "walk" ? (input.matrix?.km ?? []) : null),
+    mode,
     prefs,
   };
 }

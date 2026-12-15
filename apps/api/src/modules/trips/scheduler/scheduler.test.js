@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_PREFS, LUNCH_WINDOW, W_MEAL_TOO_SOON } from "./constants.js";
+import { DEFAULT_PREFS, LUNCH_WINDOW, OVERTIME_HARD_LIMIT_MINUTES, W_MEAL_TOO_SOON } from "./constants.js";
 import { W_BAR_BEFORE_EVENING, mealFitFor, mealWaitStart, scheduleTrip } from "./index.js";
 import { buildMealSlots, inWindow, mealWindow } from "./meals.js";
 import { buildModel } from "./model.js";
@@ -512,7 +512,7 @@ test("charges the daytime bar penalty up to but excluding 17:00", () => {
   assert.equal(before.score.total - at.score.total, W_BAR_BEFORE_EVENING);
 });
 
-test("uses walkKm for transit, rejects routes above the cap and falls back by mode", () => {
+test("uses walkKm for transit, keeps routes above the soft cap with a note and falls back by mode", () => {
   const stops = [{ id: "A" }, { id: "B" }, { id: "C" }];
   const options = {
     mode: "transit",
@@ -522,17 +522,24 @@ test("uses walkKm for transit, rejects routes above the cap and falls back by mo
   };
   const input = inputFor(stops, options);
   const transit = scheduleTrip(input);
-  assert.deepEqual(transit.unscheduled, ["B"]);
-  assert.equal(transit.score.walkKm, 1);
-  assert.equal(transit.score.travelMinutes, 24);
+  assert.deepEqual(transit.unscheduled, []);
+  // B is visited first or last so only one 5 km leg is walked.
+  const order = transit.days[0].stops.map(({ id }) => id);
+  assert.ok(order[0] === "B" || order.at(-1) === "B", order.join(","));
+  assert.equal(transit.score.walkKm, 6);
+  assert.equal(transit.score.travelMinutes, 48);
+  assert.deepEqual(transit.notes.find(({ kind }) => kind === "walk_over")?.details,
+    { km: 6, capKm: 1.5, suggestTransit: false });
   assertPartition(input, transit);
 
   const walk = scheduleTrip(inputFor(stops, { ...options, mode: "walk", walked: undefined }));
-  assert.equal(walk.unscheduled.length, 2);
-  assert.equal(walk.score.walkKm, 0);
+  assert.deepEqual(walk.unscheduled, []);
+  assert.equal(walk.score.walkKm, 4);
+  assert.equal(walk.notes.find(({ kind }) => kind === "walk_over")?.details.suggestTransit, true);
   const car = scheduleTrip(inputFor(stops, { ...options, mode: "car", walked: undefined }));
   assert.deepEqual(car.unscheduled, []);
   assert.equal(car.score.walkKm, 0);
+  assert.equal(car.notes.some(({ kind }) => kind === "walk_over"), false);
 });
 
 test("redistributes visits to keep every day under the walking and end-time limits", () => {
@@ -625,4 +632,43 @@ test("20 stops × 3 days stay within 300 ms across development seeds 1–50", (t
   const max = durations[49];
   t.diagnostic(`n=50 median=${median.toFixed(2)} ms max=${max.toFixed(2)} ms`);
   assert.ok(max <= 300, `max=${max.toFixed(2)} ms`);
+});
+
+test("keeps a stop and runs late instead of dropping it when the overrun is within the hard limit", () => {
+  const input = inputFor([{ id: "A", stayMinutes: 60 }, { id: "B", stayMinutes: 60 }], {
+    days: [day(0, 600, 700)],
+    leg: () => 10,
+  });
+  const result = scheduleTrip(input);
+  assert.deepEqual(result.unscheduled, []);
+  assert.ok(result.score.overtimeMinutes > 0 && result.score.overtimeMinutes <= OVERTIME_HARD_LIMIT_MINUTES);
+  const note = result.notes.find(({ kind }) => kind === "overtime");
+  assert.equal(note?.day, 1);
+  assert.equal(note.details.minutes, result.score.overtimeMinutes);
+  assert.equal(note.details.endTime, "12:10");
+  assertPartition(input, result);
+});
+
+test("still leaves a stop out when it would run past the hard overtime limit", () => {
+  const input = inputFor([{ id: "A", stayMinutes: 60 }, { id: "B", stayMinutes: 60 }], {
+    days: [day(0, 600, 660)],
+    leg: () => 40,
+  });
+  const result = scheduleTrip(input);
+  assert.equal(result.unscheduled.length, 1);
+  assert.ok(result.score.overtimeMinutes <= OVERTIME_HARD_LIMIT_MINUTES);
+});
+
+test("walk mode keeps stops over the walking cap and suggests transit", () => {
+  const input = inputFor([{ id: "A" }, { id: "B" }, { id: "C" }], {
+    leg: () => 24,
+    prefs: { maxWalkKmPerDay: 3 },
+  });
+  const result = scheduleTrip(input);
+  assert.deepEqual(result.unscheduled, []);
+  const note = result.notes.find(({ kind }) => kind === "walk_over");
+  assert.equal(note?.day, 1);
+  assert.equal(note.details.capKm, 3);
+  assert.equal(note.details.suggestTransit, true);
+  assert.ok(note.details.km > 3);
 });

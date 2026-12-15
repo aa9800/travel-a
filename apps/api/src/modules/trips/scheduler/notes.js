@@ -3,6 +3,7 @@ import { isClosedAllDay } from "./openingHours.js";
 
 const WEEKDAY_NAMES = ["월", "화", "수", "목", "금", "토", "일"];
 const MIN_WAIT_NOTE_MINUTES = 10;
+const WALK_NOTE_EPSILON_KM = 1e-9;
 
 function formatMinute(minute) {
   const rounded = Math.round(minute);
@@ -80,6 +81,26 @@ export function buildNotes(model, dayResults, unscheduled) {
       }
     }
 
+    if (sim.overtimeMinutes > 0) {
+      const endTime = formatMinute(model.days[dayIndex].endMinute + sim.overtimeMinutes);
+      const minutes = Math.round(sim.overtimeMinutes);
+      notes.push({
+        kind: "overtime",
+        day,
+        message: `${day}일차는 ${endTime}까지 이어짐(${minutes}분 초과)`,
+        details: { endTime, minutes },
+      });
+    }
+    if (evaluation.walkOverKm > WALK_NOTE_EPSILON_KM) {
+      const capKm = model.prefs.maxWalkKmPerDay;
+      const suggestTransit = model.mode === "walk";
+      notes.push({
+        kind: "walk_over",
+        day,
+        message: `${day}일차 도보 ${formatKm(sim.walkKm)}로 하루 상한 ${formatKm(capKm)} 초과${suggestTransit ? ", 대중교통 권장" : ""}`,
+        details: { km: sim.walkKm, capKm, suggestTransit },
+      });
+    }
     if (sim.visits.length > 0) {
       notes.push({
         kind: "walk",

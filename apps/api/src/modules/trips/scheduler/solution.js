@@ -1,5 +1,5 @@
 // Solution state (stop order per day + unscheduled pool) with cached per-day costs.
-import { WALK_LIMIT_EPSILON_KM } from "./constants.js";
+import { OVERTIME_HARD_LIMIT_MINUTES } from "./constants.js";
 import { evaluateDay, evaluateTripTerms } from "./objective.js";
 import { simulateDay } from "./simulate.js";
 
@@ -7,10 +7,9 @@ export function createEvaluator(model, slots) {
   function measureDay(order, dayIndex, anchor) {
     const sim = simulateDay(model, dayIndex, order, anchor);
     const evaluation = evaluateDay(model, sim, slots[dayIndex]);
-    const feasible =
-      sim.closedVisits === 0 &&
-      sim.overtimeMinutes === 0 &&
-      evaluation.walkOverKm <= WALK_LIMIT_EPSILON_KM;
+    // Walking over the cap and a short overrun are soft costs; only closed visits and running
+    // past the hard overtime limit make a day infeasible.
+    const feasible = sim.closedVisits === 0 && sim.overtimeMinutes <= OVERTIME_HARD_LIMIT_MINUTES;
     return { sim, evaluation, feasible, anchor };
   }
 
