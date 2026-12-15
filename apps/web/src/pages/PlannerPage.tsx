@@ -23,7 +23,6 @@ import type { PlaceDetail } from "@/lib/placesApi";
 import { reorderStops } from "@/lib/plannerPreview";
 import { buildTimelineLegs, getVisitStops } from "@/lib/plannerTimeline";
 import { buildRouteBriefing, narrowUnscheduledToStops } from "@/lib/routeBriefing";
-import { isStopDayFixed } from "@/lib/stopDaySelection";
 import { fetchSession } from "@/lib/authApi";
 import {
   fetchTripDetail,
@@ -534,7 +533,6 @@ export function PlannerPage() {
                       moveMinutes={travelMinutes}
                       freeTime={freeTime}
                       parkingHint={parkAndWalk ? t("planner.parkAndWalk") : null}
-                      dayLocked={isStopDayFixed(stop)}
                       unscheduled={unscheduledIds?.includes(stop.id)}
                       accent={getDayAccent(stop.dayNumber ?? tripDetail?.selectedDayNumber ?? 1)}
                       onOpenDetail={() => {

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PlaceDetailSheet } from "@/components/places/PlaceDetailSheet";
 import { JourneyAnchorCard } from "@/components/planner/JourneyAnchorCard";
 import { StopDayChips } from "@/components/planner/StopDayChips";
-import { StopTimeLockControl } from "@/components/planner/StopTimeLockControl";
+import { StopSchedulePopover } from "@/components/planner/StopSchedulePopover";
 import { TimelineStopCard } from "@/components/planner/TimelineStopCard";
 import type { PlaceDetail } from "@/lib/placesApi";
 import {
@@ -1217,14 +1217,18 @@ export function SetupPage() {
                             editing={editingStopId === stop.id}
                             onEdit={handleEditStop}
                             onDelete={handleDeleteStop}
-                          >
-                            <StopDayChips stop={stop} days={dayNumbers} compact onChange={(day) => handleStopDayChange(stop, day)} />
-                            <StopTimeLockControl
-                              stop={stop}
-                              onLockChange={(locked) => handleStopTimeLockChange(stop, locked)}
-                              onTimeChange={(time) => handleStopTimeChange(stop, time)}
-                            />
-                          </TimelineStopCard>
+                            renderTime={(label) => (
+                              <StopSchedulePopover
+                                stop={stop}
+                                days={dayNumbers}
+                                onDayChange={(day) => handleStopDayChange(stop, day)}
+                                onLockChange={(locked) => handleStopTimeLockChange(stop, locked)}
+                                onTimeChange={(time) => handleStopTimeChange(stop, time)}
+                              >
+                                {label}
+                              </StopSchedulePopover>
+                            )}
+                          />
                         ))}
                       </div>
                     </section>
