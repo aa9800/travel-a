@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hoursFromTourIntro } from "../lib/tourHours.mjs";
 
+// In-memory stand-in for the file cache: tests must not write tools/places/cache.
+function memoryCache() {
+  const store = new Map();
+  return { readCache: (name) => store.get(name) ?? null, writeCache: (name, data) => store.set(name, data) };
+}
+
 const all = (open, close) => Array.from({ length: 7 }, () => [{ open, close }]);
 
 test("one range with a closing weekday", () => {
@@ -54,13 +60,14 @@ test("dates and words containing weekday characters are not read as closing week
 test("client encodes a decoded key once, keeps an encoded key and stops at the call budget", async () => {
   const { createTourClient, QuotaReached } = await import("../import-tourapi.mjs");
   const urls = [];
+  const cache = memoryCache();
   const fetchImpl = async (url) => { urls.push(url); return { status: 200, text: async () => JSON.stringify({ response: { header: { resultCode: "0000" }, body: { items: { item: [{ a: 1 }] } } } }) }; };
   const unique = `t${Date.now()}`;
-  const decoded = createTourClient("a+b/c==", { maxCalls: 1, fetchImpl });
+  const decoded = createTourClient("a+b/c==", { maxCalls: 1, fetchImpl, ...cache });
   assert.deepEqual(await decoded.call("op", {}, `tour/test_${unique}_1.json`), [{ a: 1 }]);
   assert.match(urls[0], /serviceKey=a%2Bb%2Fc%3D%3D&/);
   await assert.rejects(decoded.call("op", {}, `tour/test_${unique}_2.json`), QuotaReached);
-  const encoded = createTourClient("a%2Bb", { maxCalls: 5, fetchImpl });
+  const encoded = createTourClient("a%2Bb", { maxCalls: 5, fetchImpl, ...cache });
   await encoded.call("op", {}, `tour/test_${unique}_3.json`);
   assert.match(urls[1], /serviceKey=a%2Bb&/);
   // cached: no new request
@@ -70,7 +77,7 @@ test("client encodes a decoded key once, keeps an encoded key and stops at the c
 
 test("an error response is reported without the request URL", async () => {
   const { createTourClient } = await import("../import-tourapi.mjs");
-  const client = createTourClient("SECRETKEY", { maxCalls: 5, fetchImpl: async () => ({ status: 403, text: async () => "<OpenAPI_ServiceResponse>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</OpenAPI_ServiceResponse>" }) });
+  const client = createTourClient("SECRETKEY", { maxCalls: 5, ...memoryCache(), fetchImpl: async () => ({ status: 403, text: async () => "<OpenAPI_ServiceResponse>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</OpenAPI_ServiceResponse>" }) });
   await assert.rejects(client.call("op", {}, `tour/test_err_${Date.now()}.json`), (error) => !error.message.includes("SECRETKEY") && /HTTP 403/.test(error.message));
 });
 
@@ -99,4 +106,93 @@ test("준비시간 is a break, yearly holidays do not close a weekday, and a wee
   assert.deepEqual(withDates.week.map((d) => d.length), [0, 1, 1, 1, 1, 1, 1]);
   assert.equal(hoursFromTourIntro("14", { usetimeculture: "09:00~18:00 (수요일 야간 개장)", restdateculture: "연중무휴" }).status, "unknown");
   assert.equal(hoursFromTourIntro("39", { opentimefood: "10:00~20:30", restdatefood: "매월 마지막 주 월요일" }).status, "unknown");
+});
+
+const lens = (r) => r.week.map((d) => d.length);
+
+test("closing text without a readable weekday is unknown, not 'no closing day'", () => {
+  for (const restdate of ["주말 휴무", "동절기 휴장", "기상악화시 휴무", "국경일 휴무", "연휴", "휴무", "비 오는 날 휴무"]) {
+    assert.equal(hoursFromTourIntro("12", { usetime: "09:00~18:00", restdate }).status, "unknown", restdate);
+  }
+  assert.equal(hoursFromTourIntro("12", { usetime: "09:00~18:00", restdate: "주말 휴무, 월요일" }).status, "unknown");
+  assert.deepEqual(lens(hoursFromTourIntro("12", { usetime: "09:00~18:00", restdate: "설날 당일 휴관" })), [1, 1, 1, 1, 1, 1, 1]);
+});
+
+test("a filled closing field is not overridden by 연중무휴 or 매일 in the time text", () => {
+  assert.equal(hoursFromTourIntro("12", { usetime: "연중무휴 09:00~18:00", restdate: "주말 휴무" }).status, "unknown");
+  assert.equal(hoursFromTourIntro("39", { opentimefood: "매일 09:00~21:00", restdatefood: "동절기 휴장" }).status, "unknown");
+  assert.equal(hoursFromTourIntro("39", { opentimefood: "연중무휴 09:00~21:00", restdatefood: "" }).status, "ok");
+});
+
+test("무휴 together with another closing is unknown", () => {
+  assert.equal(hoursFromTourIntro("12", { usetime: "09:00~18:00", restdate: "연중무휴(공휴일 휴무)" }).status, "unknown");
+  assert.equal(hoursFromTourIntro("12", { usetime: "09:00~18:00", restdate: "연중무휴 (월요일 휴무)" }).status, "unknown");
+});
+
+test("a ※ clause that sets a closing condition is not dropped", () => {
+  const r = hoursFromTourIntro("14", { usetimeculture: "09:00~18:00", restdateculture: "매주 월요일 ※ 월요일이 공휴일인 경우 정상 개관하고 다음 평일 휴관" });
+  assert.equal(r.status, "unknown");
+  const paren = hoursFromTourIntro("14", { usetimeculture: "09:00~18:00", restdateculture: "매주 월요일 (공휴일인 경우 정상 개관, 익일 휴관)" });
+  assert.equal(paren.status, "unknown");
+});
+
+test("a weekday range in the closing text is unknown", () => {
+  for (const restdate of ["월~금 휴무", "월-금 휴관", "월요일~금요일 휴무"]) {
+    assert.equal(hoursFromTourIntro("12", { usetime: "09:00~18:00", restdate }).status, "unknown", restdate);
+  }
+});
+
+test("상시 개방 needs 연중무휴 in the closing field", () => {
+  assert.equal(hoursFromTourIntro("12", { usetime: "상시 개방", restdate: "없음" }).status, "unknown");
+  assert.equal(hoursFromTourIntro("12", { usetime: "상시 개방", restdate: "연중무휴" }).status, "ok");
+});
+
+test("seasonal ranges are merged only when the seasons cover the whole year", () => {
+  assert.equal(hoursFromTourIntro("12", { usetime: "하절기 09:00~22:00 / 성수기 10:00~21:00", restdate: "연중무휴" }).status, "unknown");
+  assert.equal(hoursFromTourIntro("12", { usetime: "[5월~9월] 09:00~22:00 [10월~11월] 09:00~21:00", restdate: "연중무휴" }).status, "unknown");
+  assert.equal(hoursFromTourIntro("12", { usetime: "하절기 09:00~22:00 / 비수기 09:00~21:00", restdate: "연중무휴" }).status, "unknown");
+  const wrap = hoursFromTourIntro("12", { usetime: "[3월~10월] 09:00~22:00 [11월~2월] 09:00~21:00", restdate: "연중무휴" });
+  assert.deepEqual(wrap.week[0], [{ open: 540, close: 1260 }]);
+  const mixed = hoursFromTourIntro("12", { usetime: "[3월~9월] 09:00~22:00 [2월/10월] 09:00~21:00 [1월/11월~12월] 09:00~20:00", restdate: "연중무휴" });
+  assert.deepEqual(mixed.week[0], [{ open: 540, close: 1200 }]);
+});
+
+test("the key never appears in an error, whatever path fails", async () => {
+  const { createTourClient } = await import("../import-tourapi.mjs");
+  const key = "a+b/c==";
+  const encoded = encodeURIComponent(key);
+  const ok = (body) => async () => ({ status: 200, text: async () => body });
+  const cases = {
+    thrown: async (url) => { throw new Error(`fetch failed ${url}`); },
+    thrownRawKey: async () => { throw new Error(`bad key ${key}`); },
+    textBody: async () => ({ status: 500, text: async () => `denied ${key} / ${encoded}` }),
+    resultMsg: ok(JSON.stringify({ response: { header: { resultCode: "30", resultMsg: `key ${key} ${encoded} invalid` } } })),
+    readBody: async () => ({ status: 200, text: async () => { throw new Error(`stream ${encoded}`); } }),
+  };
+  for (const [name, fetchImpl] of Object.entries(cases)) {
+    const client = createTourClient(key, { maxCalls: 5, fetchImpl, ...memoryCache() });
+    await assert.rejects(client.call("op", {}, `tour/x_${name}.json`), (error) => {
+      assert.ok(!error.message.includes(key) && !error.message.includes(encoded), `${name}: ${error.message}`);
+      assert.match(error.message, /\[REDACTED\]/, name);
+      return true;
+    });
+  }
+});
+
+test("candidates with a non-finite coordinate are dropped", async () => {
+  const { lookupHours } = await import("../import-tourapi.mjs");
+  const near = [{ mapx: "abc", mapy: "37.5", title: "테스트식당", contentid: "1", contenttypeid: "39" }];
+  const client = { call: async () => near };
+  assert.deepEqual(await lookupHours(client, { id: 1, name: "테스트식당", lat: 37.5, lng: 127 }), { status: "no match" });
+});
+
+test("--limit becomes a bound parameter only for a positive safe integer, and the scope is public rows", async () => {
+  const { buildPlacesQuery } = await import("../import-tourapi.mjs");
+  for (const bad of [0, -1, NaN, 1.5, Infinity, 2 ** 60]) assert.ok(!/LIMIT/.test(buildPlacesQuery(bad).sql), String(bad));
+  const limited = buildPlacesQuery(5);
+  assert.match(limited.sql, /LIMIT \?/);
+  assert.equal(limited.params.at(-1), 5);
+  assert.deepEqual(limited.params.slice(0, 2), ["seed", "ai-lab"]);
+  assert.match(limited.sql, /source_type IN \(\?, \?\)/);
+  assert.ok(!/<> 'user'/.test(limited.sql));
 });

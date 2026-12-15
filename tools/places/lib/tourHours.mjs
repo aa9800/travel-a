@@ -18,6 +18,11 @@ const PARTIAL_CLOSING = /격주|첫째|둘째|셋째|넷째|다섯째|마지막|
 const YEARLY_CLOSING = /\d{1,2}\s*월\s*\d{1,2}\s*일|(?<![가-힣])(?:설날?|추석|명절)(?:\s*[·,/및]\s*(?:설날?|추석|명절))*(?:\s*(?:당일|연휴|전날|다음날))*/g;
 // "(단, 월요일이 공휴일인 경우 정상 개장)" only adds opening days; dropping it keeps the weekly rule.
 const OPENING_EXCEPTION = /\([^)]*(?:정상|개방|개관)[^)]*\)|※[^※]*(?:정상|경우에?는?\s*(?:개방|개관|운영))[^※]*/g;
+// Opening exceptions that also set a closing condition ("... 다음 평일 휴관") change which days are closed.
+const CLOSING_CONDITION = /휴무|휴관|휴장|익일|다음\s*날|다음\s*평일/;
+// Closing words that name no weekday: with or without a weekday list beside them they are not "no closing day".
+const UNREADABLE_CLOSING = /주말|평일|국경일|연휴|동절기|하절기|동계|하계|기상|우천|날씨|천재지변/;
+const WEEKDAY_RANGE = /(?<![0-9])[월화수목금토일](?:요일)?\s*[~\-–～]\s*[월화수목금토일]/;
 const BREAK_WORDS = /브레이크|break|휴게\s*시간|쉬는\s*시간|준비\s*시간/i;
 const RANGE = /(\d{1,2}):(\d{2})\s*[~\-–～]\s*(\d{1,2}):(\d{2})/g;
 
@@ -53,10 +58,27 @@ const SEASONAL = /하절기|동절기|하계|동계|성수기|비수기|[0-9]+\s
 const WEEKDAY_SPECIFIC = /평일|주말|[월화수목금토일]요일|공휴일|[월화수목금토일]\s*[~\-]\s*[월화수목금토일]|금요일|토\s*[·,]\s*일/;
 const ALWAYS_OPEN = /상시\s*(?:개방|운영|이용)|24\s*시간/;
 
+// Both 하절기/하계 and 동절기/동계 named, or "N월~M월" / "N월" tokens (a range may wrap the year end)
+// that together touch all 12 months.
+function coversWholeYear(text) {
+  if (/하절기|하계/.test(text) && /동절기|동계/.test(text)) return true;
+  const months = new Set();
+  for (const match of text.matchAll(/(\d{1,2})\s*월(?:\s*[~\-–～]\s*(\d{1,2})\s*월)?/g)) {
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    if (from < 1 || from > 12 || to < 1 || to > 12) continue;
+    for (let month = from; ; month = (month % 12) + 1) {
+      months.add(month);
+      if (month === to) break;
+    }
+  }
+  return months.size === 12;
+}
+
 function dailyIntervals(timeText, restText) {
   if (ALWAYS_OPEN.test(timeText) && !findRanges(timeText)?.length) {
-    // "상시 개방" says nothing about closing days by itself; require 연중무휴 alongside it.
-    return NO_CLOSING.test(restText) || /24\s*시간/.test(timeText) ? [{ open: 0, close: 1440 }] : null;
+    // "상시 개방" says nothing about closing days by itself; require 연중무휴 in the closing field.
+    return /연중\s*무휴/.test(restText) || /24\s*시간/.test(timeText) ? [{ open: 0, close: 1440 }] : null;
   }
   const ranges = findRanges(timeText);
   if (!ranges) return null;
@@ -70,8 +92,9 @@ function dailyIntervals(timeText, restText) {
   let close;
   if (SEASONAL.test(withoutBreakWords)) {
     // One range tied to part of the year may mean closed the rest of it: unknown. Several seasonal
-    // ranges: keep only the hours common to all of them, which hold whatever the visit date.
-    if (distinct.size < 2) return null;
+    // ranges that cover the whole year: keep only the hours common to all of them, which hold
+    // whatever the visit date.
+    if (distinct.size < 2 || !coversWholeYear(withoutBreakWords)) return null;
     open = Math.max(...opens.map((range) => range.open));
     close = Math.min(...opens.map((range) => range.close));
     if (close <= open) return null;
@@ -86,12 +109,15 @@ function dailyIntervals(timeText, restText) {
 }
 
 function closedWeekdays(rawRestText) {
-  if (!rawRestText) return null;
-  const restText = rawRestText.replace(OPENING_EXCEPTION, " ").replace(YEARLY_CLOSING, " ");
-  if (NO_CLOSING.test(restText) && !/[월화수목금토일]\s*요일/.test(restText)) return [];
-  if (PARTIAL_CLOSING.test(restText)) return null;
-  // Only yearly closings were listed: no weekday is closed.
-  if (!/[월화수목금토일]/.test(restText.replace(/휴관일?|휴무일?|휴일|정기|매주|및|당일/g, ""))) return [];
+  if (!rawRestText || WEEKDAY_RANGE.test(rawRestText)) return null;
+  // An opening exception that also sets a closing condition cannot be dropped.
+  if ((rawRestText.match(OPENING_EXCEPTION) ?? []).some((clause) => CLOSING_CONDITION.test(clause))) return null;
+  const withoutException = rawRestText.replace(OPENING_EXCEPTION, " ");
+  const restText = withoutException.replace(YEARLY_CLOSING, " ");
+  // Closing that is not a plain weekday list (partial, seasonal, holiday) comes before "no closing".
+  if (PARTIAL_CLOSING.test(restText) || UNREADABLE_CLOSING.test(restText)) return null;
+  const hasWeekday = /[월화수목금토일]\s*요일/.test(restText);
+  if (NO_CLOSING.test(restText)) return hasWeekday ? null : [];
   const days = new Set();
   // "매주 월요일", "매주월요일", "월요일", "월, 화요일", "월·화 휴무". A weekday character must stand on
   // its own (not after a digit or inside another word, except right after "매주").
@@ -102,7 +128,10 @@ function closedWeekdays(rawRestText) {
       if (index >= 0) days.add(index);
     }
   }
-  return days.size > 0 ? [...days].sort() : null;
+  if (days.size > 0) return [...days].sort();
+  // Only yearly closings: no weekday is closed, provided nothing else is left unread.
+  const leftover = restText.replace(/휴관|휴무|휴일|정기|매주|및|당일/g, "").replace(/[\s\p{P}]/gu, "");
+  return restText !== withoutException && leftover === "" ? [] : null;
 }
 
 export function hoursFromTourIntro(contentTypeId, item) {
@@ -113,7 +142,8 @@ export function hoursFromTourIntro(contentTypeId, item) {
   if (!timeText) return { status: "unknown", reason: "no time text" };
   const intervals = dailyIntervals(timeText, restText);
   if (!intervals) return { status: "unknown", reason: "time text" };
-  const closed = closedWeekdays(restText) ?? (NO_CLOSING.test(timeText) || (!restText && /매일/.test(timeText)) ? [] : null);
+  // The time text may stand in for the closing field only when that field is empty.
+  const closed = restText ? closedWeekdays(restText) : NO_CLOSING.test(timeText) || /매일/.test(timeText) ? [] : null;
   if (!closed) return { status: "unknown", reason: "closing days" };
   const week = Array.from({ length: 7 }, (_, day) => (closed.includes(day) ? [] : intervals.map((x) => ({ ...x }))));
   return { status: "ok", week };

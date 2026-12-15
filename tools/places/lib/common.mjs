@@ -7,6 +7,10 @@ export const PLACES_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.ur
 export const CACHE_DIR = path.join(PLACES_DIR, "cache");
 const DEFAULT_API_ENV = path.resolve(PLACES_DIR, "../../apps/api/.env");
 
+// Shared reference data only; same values as PUBLIC_PLACE_SOURCE_TYPES in
+// apps/api/src/modules/places/places.access.js. Every other source type ('user' included) is private.
+export const PUBLIC_SOURCE_TYPES = Object.freeze(["seed", "ai-lab"]);
+
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
