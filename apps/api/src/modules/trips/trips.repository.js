@@ -190,19 +190,24 @@ async function getSelectedDayStartPoint(
         p.name,
         p.address,
         p.lat,
-        p.lng
+        p.lng,
+        p.category_key
       FROM trip_stops ts
       INNER JOIN trip_days td ON td.id = ts.trip_day_id
       INNER JOIN places p ON p.id = ts.place_id
       WHERE td.trip_id = ? AND td.day_number < ?
       ${excludeUnscheduled}
-      ORDER BY td.day_number DESC, ts.stop_order DESC, ts.id DESC
+      ORDER BY (p.category_key = 'lodging') DESC, td.day_number DESC, ts.stop_order DESC, ts.id DESC
       LIMIT 1
     `,
     [tripId, selectedDayNumber, ...unscheduledIds],
   );
 
-  return normalizeLocationPoint(rows[0] ?? null) ?? normalizeLocationPoint(fallbackStartPoint);
+  // The latest lodging before this day is where the night was spent; without one the day goes
+  // on from where the previous day ended (same rule as the scheduler).
+  const previous = normalizeLocationPoint(rows[0] ?? null);
+  if (!previous) return normalizeLocationPoint(fallbackStartPoint);
+  return { ...previous, kind: rows[0].category_key === "lodging" ? "lodging" : "carryOver" };
 }
 
 function buildThemeJson({

@@ -14,6 +14,7 @@ import {
   DEFAULT_DAY_START_MINUTE,
   getDominantTransportType,
   isFixedDayStop,
+  isLodgingStop,
   normalizeTimeLocked,
   parseTimeToMinutes,
   splitDayStopsForRouting,
@@ -95,7 +96,11 @@ async function buildRealisticPlan(
   const result = dayRows.map((dayRow) => ({ dayRow, unroutedStops: [] }));
   if (manualOrder) {
     for (const [index, day] of result.entries()) {
-      day.orderedStops = manualOrder.stopsByDay[index];
+      // The night's lodging is saved last, where the scheduler put it.
+      const lodgingId = scheduled.days[index].stops.at(-1)?.id;
+      const isLodging = (stop) => String(stop.id) === lodgingId && isLodgingStop(stop);
+      const stops = manualOrder.stopsByDay[index];
+      day.orderedStops = [...stops.filter((stop) => !isLodging(stop)), ...stops.filter(isLodging)];
     }
   }
   for (const stop of manualOrder?.stopsByDay.flat() ?? stopRows) {
@@ -110,6 +115,12 @@ async function buildRealisticPlan(
   let previousIndex = matrixIndexById.get("start");
   const segmentCache = new Map();
   for (const [dayIndex, day] of result.entries()) {
+    // After a night at a lodging the day starts there, not where the previous day's visits ended.
+    const { startId } = scheduled.days[dayIndex];
+    if (startId) {
+      dayStartAnchor = toRouteAnchor(stopsById.get(startId)) ?? dayStartAnchor;
+      previousIndex = matrixIndexById.get(startId);
+    }
     day.visits = scheduled.days[dayIndex].stops.map((visit) => {
       const currentIndex = matrixIndexById.get(visit.id);
       const walkKm = matrix.walkKm[previousIndex]?.[currentIndex];

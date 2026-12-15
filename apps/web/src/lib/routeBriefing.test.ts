@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PlannerStop } from "@travel/shared";
 import type { PlannerRouteSegment } from "@/lib/tripsApi";
-import { buildRouteBriefing, buildServerBriefingLines, narrowUnscheduledToStops } from "./routeBriefing.ts";
+import { buildRouteBriefing, buildServerBriefingLines, getStartKind, narrowUnscheduledToStops } from "./routeBriefing.ts";
 
 const stop = (id: string, travelMinutes: number, distanceKm: number) =>
   ({ id, name: id, travelMinutes, distanceKm }) as PlannerStop;
@@ -15,14 +15,14 @@ test("sums the day's segments and picks the longest leg by time", () => {
     stops: [stop("A", 0, 0), stop("B", 0, 0)],
     routeSegments: [segment("S → A", 20, 8.5), segment("A → B", 55, 31.2)],
     startPoint: { name: "Hotel", address: "", lat: 1, lng: 1 },
-    carriedOver: true,
+    startKind: "carryOver",
   });
 
   assert.equal(briefing.stopCount, 2);
   assert.equal(briefing.travel?.minutes, 75);
   assert.ok(Math.abs((briefing.travel?.distanceKm ?? 0) - 39.7) < 1e-9);
   assert.deepEqual(briefing.longestLeg, { label: "A → B", distanceKm: 31.2, minutes: 55 });
-  assert.deepEqual(briefing.start, { name: "Hotel", carriedOver: true });
+  assert.deepEqual(briefing.start, { name: "Hotel", kind: "carryOver" });
 });
 
 test("falls back to stop legs and skips the longest leg without segments", () => {
@@ -30,7 +30,7 @@ test("falls back to stop legs and skips the longest leg without segments", () =>
     stops: [stop("A", 10, 2), stop("B", 30, 5)],
     routeSegments: [],
     startPoint: null,
-    carriedOver: false,
+    startKind: "start",
   });
 
   assert.deepEqual(briefing.travel, { distanceKm: 7, minutes: 40 });
@@ -43,7 +43,7 @@ test("does not name a longest leg when only one leg exists", () => {
     stops: [stop("A", 0, 0)],
     routeSegments: [segment("S → A", 20, 8)],
     startPoint: { name: "Hotel", address: "", lat: 1, lng: 1 },
-    carriedOver: false,
+    startKind: "start",
   });
 
   assert.equal(briefing.longestLeg, null);
@@ -54,7 +54,7 @@ test("reports no travel when every leg is zero", () => {
     stops: [stop("A", 0, 0)],
     routeSegments: [],
     startPoint: null,
-    carriedOver: false,
+    startKind: "start",
   });
 
   assert.equal(briefing.travel, null);
@@ -116,7 +116,7 @@ test("counts only placed stops and falls back to their legs", () => {
     stops: [stop("A", 10, 2), stop("late", 99, 9), stop("B", 30, 5)],
     routeSegments: [],
     startPoint: null,
-    carriedOver: false,
+    startKind: "start",
     unscheduledIds: ["late"],
   });
 
@@ -169,4 +169,13 @@ test("names the stop and time when a reservation time lock was not applied", () 
   assert.deepEqual(buildServerBriefingLines([note], null, "ko"), [
     { key: "planner.briefing.fixedTimeIgnored", params: { name: "Bistro", time: "23:30" } },
   ]);
+});
+
+test("a day starts at the previous night's lodging, else where the previous day ended", () => {
+  const point = { name: "Hotel", address: "", lat: 1, lng: 1 };
+  assert.equal(getStartKind(1, { ...point, kind: "lodging" }), "start");
+  assert.equal(getStartKind(2, { ...point, kind: "lodging" }), "lodging");
+  assert.equal(getStartKind(2, { ...point, kind: "carryOver" }), "carryOver");
+  assert.equal(getStartKind(2, point), "start");
+  assert.equal(getStartKind(2, null), "start");
 });

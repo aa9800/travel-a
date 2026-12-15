@@ -566,11 +566,11 @@ test("returns impossible stops in input order and can return an empty itinerary"
   );
   const result = scheduleTrip(input);
   assert.deepEqual(result.unscheduled, ["long", "closed", "too-early", "too-short"]);
-  assert.deepEqual(result.days, [{ stops: [] }]);
+  assert.deepEqual(result.days, [{ startId: null, stops: [] }]);
   assert.equal(result.score.closedVisits, 0);
   assert.equal(result.score.overtimeMinutes, 0);
   assertPartition(input, result);
-  assert.deepEqual(scheduleTrip(inputFor([])).days, [{ stops: [] }]);
+  assert.deepEqual(scheduleTrip(inputFor([])).days, [{ startId: null, stops: [] }]);
 });
 
 function syntheticTrip(seed) {
@@ -732,4 +732,58 @@ test("a reservation may run past the day end, must respect opening hours, and an
   const note = ignored.notes.find((item) => item.kind === "fixed_time_ignored");
   assert.equal(note.day, 1);
   assert.deepEqual(note.details, { placeName: "X", time: "21:40" });
+});
+
+test("each day ends at the night's lodging and the next day starts there", () => {
+  const far = new Set(["H-B", "B-H", "H-C", "C-H"]);
+  const input = inputFor(
+    [
+      { id: "A" },
+      { id: "B" },
+      { id: "C" },
+      { id: "D" },
+      { id: "H", categoryKey: "lodging", fixedDay: 1 },
+    ],
+    { days: [day(0), day(1), day(2)], leg: (from, to) => (far.has(`${from}-${to}`) ? 40 : 10) },
+  );
+  const result = scheduleTrip(input);
+  const [first, second, third] = result.days;
+  // The lodging is the last stop of its own night, reached after the day's visits, and not a visit.
+  const lastOfDay1 = first.stops.at(-1);
+  assert.equal(lastOfDay1.id, "H");
+  assert.equal(lastOfDay1.arrive, lastOfDay1.depart);
+  assert.equal(lastOfDay1.arrive, first.stops.at(-2).depart + lastOfDay1.travelMinutesFromPrev);
+  assert.ok(result.days.every(({ stops }, index) => index === 0 || stops.every(({ id }) => id !== "H")));
+  // Day 2 starts at the lodging; day 3 too (a second night at the same place).
+  assert.equal(second.startId, "H");
+  assert.equal(third.startId, "H");
+  for (const { stops } of [second, third]) {
+    if (stops.length === 0) continue;
+    const expected = far.has(`H-${stops[0].id}`) ? 40 : 10;
+    assert.equal(stops[0].travelMinutesFromPrev, expected);
+  }
+  // Travel includes the way back to the lodging on nights 2 and 3 as well.
+  const legTo = (from) => (far.has(`${from}-H`) ? 40 : 10);
+  const returns = [second, third]
+    .filter(({ stops }) => stops.length > 0)
+    .reduce((sum, { stops }) => sum + legTo(stops.at(-1).id), 0);
+  const legs = result.days.flatMap(({ stops }) => stops).reduce((sum, stop) => sum + stop.travelMinutesFromPrev, 0);
+  assert.equal(result.score.travelMinutes, legs + returns);
+  assert.deepEqual(result.unscheduled, []);
+});
+
+test("without lodging a day still starts where the previous day ended", () => {
+  const input = inputFor([{ id: "A" }, { id: "B" }], { days: [day(0), day(1)], leg: () => 10 });
+  const result = scheduleTrip(input);
+  assert.equal(result.days[1].startId, null);
+});
+
+test("a manual order keeps the night's lodging last", () => {
+  const input = inputFor(
+    [{ id: "A" }, { id: "B" }, { id: "H", categoryKey: "lodging", fixedDay: 1 }],
+    { leg: () => 10 },
+  );
+  const result = scheduleOrderedTrip(input, [["A", "H", "B"]]);
+  assert.deepEqual(result.days[0].stops.map(({ id }) => id), ["A", "B", "H"]);
+  assert.equal(result.days[0].stops[2].arrive, result.days[0].stops[1].depart + 10);
 });

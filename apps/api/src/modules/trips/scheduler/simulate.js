@@ -76,8 +76,23 @@ export function simulateDay(model, dayIndex, order, anchor) {
     previous = target;
   }
 
+  // The way back to the night's lodging counts as travel and walking, not as overtime.
+  const night = model.nights?.[dayIndex];
+  let lodging = null;
+  if (night && (count > 0 || night.own)) {
+    const back = previous >= 0 ? minutes[previous][night.matrixIndex] : 0;
+    lodging = {
+      arrive: clock + back,
+      travelMinutes: back,
+      km: previous >= 0 ? km[previous][night.matrixIndex] : 0,
+    };
+    travelMinutes += back;
+    walkKm += previous >= 0 && walkTable ? walkTable[previous][night.matrixIndex] : 0;
+  }
+
   return {
     visits,
+    lodging,
     travelMinutes,
     walkKm,
     waitMinutes,

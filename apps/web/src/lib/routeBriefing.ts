@@ -14,19 +14,26 @@ export type RouteBriefing = {
   travel: { distanceKm: number; minutes: number } | null;
   /** Longest leg by travel time; only when there are at least two legs to compare. */
   longestLeg: { label: string; distanceKm: number; minutes: number } | null;
-  start: { name: string; carriedOver: boolean } | null;
+  start: { name: string; kind: StartKind } | null;
 };
 
 type RouteBriefingInput = {
   stops: PlannerStop[];
   routeSegments: PlannerRouteSegment[];
   startPoint: TripLocationPoint | null;
-  carriedOver: boolean;
+  startKind: StartKind;
   /** Stops the scheduler could not place; they are not visits. */
   unscheduledIds?: readonly string[];
 };
 
 const toNumber = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+/** Where a day starts: the trip's start point, the previous night's lodging, or the previous day's last stop. */
+export type StartKind = "start" | "lodging" | "carryOver";
+
+export function getStartKind(dayNumber: number, startPoint: TripLocationPoint | null): StartKind {
+  return dayNumber > 1 && startPoint?.kind ? startPoint.kind : "start";
+}
+
 const MONDAY_UTC = Date.UTC(2024, 0, 1);
 const DAY_MS = 86_400_000;
 
@@ -35,7 +42,7 @@ export function buildRouteBriefing({
   stops,
   routeSegments,
   startPoint,
-  carriedOver,
+  startKind,
   unscheduledIds = [],
 }: RouteBriefingInput): RouteBriefing {
   const visits = getVisitStops(stops, unscheduledIds);
@@ -69,7 +76,7 @@ export function buildRouteBriefing({
     stopCount: visits.length,
     travel: distanceKm > 0 || minutes > 0 ? { distanceKm, minutes } : null,
     longestLeg,
-    start: startPoint?.name ? { name: startPoint.name, carriedOver } : null,
+    start: startPoint?.name ? { name: startPoint.name, kind: startKind } : null,
   };
 }
 

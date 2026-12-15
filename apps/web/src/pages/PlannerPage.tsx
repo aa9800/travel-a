@@ -22,7 +22,7 @@ import { PlaceDetailSheet } from "@/components/places/PlaceDetailSheet";
 import type { PlaceDetail } from "@/lib/placesApi";
 import { reorderStops } from "@/lib/plannerPreview";
 import { buildTimelineLegs, getVisitStops } from "@/lib/plannerTimeline";
-import { buildRouteBriefing, narrowUnscheduledToStops } from "@/lib/routeBriefing";
+import { buildRouteBriefing, getStartKind, narrowUnscheduledToStops } from "@/lib/routeBriefing";
 import { fetchSession } from "@/lib/authApi";
 import {
   fetchTripDetail,
@@ -401,12 +401,12 @@ export function PlannerPage() {
   );
   const isSaved = Boolean(tripDetail?.trip.isSaved);
   const selectedDayAccent = getDayAccent(tripDetail?.selectedDayNumber ?? 1);
-  const isCarryOverStart = (tripDetail?.selectedDayNumber ?? 1) > 1 && Boolean(startPoint);
+  const startKind = getStartKind(tripDetail?.selectedDayNumber ?? 1, startPoint);
   const routeBriefing = buildRouteBriefing({
     stops: currentStops,
     routeSegments: currentRouteSegments,
     startPoint,
-    carriedOver: isCarryOverStart,
+    startKind,
     unscheduledIds,
   });
   const hasBriefing = displayStopsCount > 0 || Boolean(
@@ -514,9 +514,9 @@ export function PlannerPage() {
                     moveModeLabel={getSegmentModeLabel(startSegment?.mode)}
                     moveMinutes={startSegment?.travelMinutes ?? visitStops[0]?.travelMinutes}
                     accent={selectedDayAccent}
-                    label={isCarryOverStart ? t("planner.anchor.carryOver") : t("planner.anchor.start")}
-                    statusLabel={isCarryOverStart ? t("planner.anchor.linked") : t("planner.anchor.fixed")}
-                    chipLabel={isCarryOverStart ? t("planner.anchor.nextDayStart") : t("planner.anchor.optimizeStart")}
+                    label={t(`planner.anchor.${startKind}`)}
+                    statusLabel={startKind === "start" ? t("planner.anchor.fixed") : t("planner.anchor.linked")}
+                    chipLabel={startKind === "start" ? t("planner.anchor.optimizeStart") : t("planner.anchor.nextDayStart")}
                   />
                 ) : null}
                 {currentStops.map((stop, index) => {

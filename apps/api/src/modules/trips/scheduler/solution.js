@@ -19,12 +19,15 @@ export function createEvaluator(model, slots) {
     let invalidDays = 0;
     const counts = [];
     const results = days.map((order, dayIndex) => {
+      // After a night at a lodging the day starts there; otherwise where the last day ended.
+      const night = model.nights[dayIndex - 1];
+      if (night) anchor = night.matrixIndex;
       const cached = previous?.results[dayIndex];
       // Changing the last stop can invalidate a following day, even across an empty day.
       const result =
         cached &&
         order === previous.days[dayIndex] &&
-        (order.length === 0 || anchor === cached.anchor)
+        ((order.length === 0 && !model.nights[dayIndex]?.own) || anchor === cached.anchor)
           ? cached
           : measureDay(order, dayIndex, anchor);
       counts.push(order.length);

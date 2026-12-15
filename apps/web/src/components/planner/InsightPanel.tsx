@@ -26,6 +26,12 @@ function emphasize(template: string, params: Record<string, string | number>) {
   );
 }
 
+const START_BRIEFING_KEYS = {
+  start: "planner.briefing.start",
+  lodging: "planner.briefing.fromLodging",
+  carryOver: "planner.briefing.carryOver",
+} as const;
+
 export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: InsightPanelProps) {
   const t = useT();
   const [lang] = useLanguage();
@@ -38,7 +44,7 @@ export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: I
       key: "start",
       icon: <Flag size={15} />,
       content: {
-        key: briefing.start.carriedOver ? "planner.briefing.carryOver" : "planner.briefing.start",
+        key: START_BRIEFING_KEYS[briefing.start.kind],
         params: { name: briefing.start.name },
       },
     });

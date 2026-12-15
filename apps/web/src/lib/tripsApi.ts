@@ -22,6 +22,8 @@ export type TripLocationPoint = {
   address: string;
   lat: number | null;
   lng: number | null;
+  /** Day 2 onward: the previous night's lodging, or the previous day's last stop when there is none. */
+  kind?: "lodging" | "carryOver";
 };
 
 export type TripListItem = {

@@ -161,7 +161,8 @@ test("realistic pipeline saves reassigned dates, visits, unplaced stops and brie
 
   const visits = writeCalls.filter(({ sql }) => /arrival_time = \?/.test(sql));
   const visitById = new Map(visits.map(({ params }) => [params.at(-1), params.slice(0, 5)]));
-  assert.deepEqual(visitById.get(202), [1, "11:03:00", "11:33:00", 3, 0.18]);
+  // The day-1 lodging is where that night is spent: an arrival, not a timed visit (2026-12-15).
+  assert.deepEqual(visitById.get(202), [1, "11:03:00", "11:03:00", 3, 0.18]);
   assert.deepEqual(visitById.get(201), [1, "11:15:00", "11:50:00", 3, 0.09]);
   assert.deepEqual(visitById.get(205), [2, "12:15:00", "13:15:00", 5, 0.35]);
 
@@ -181,6 +182,9 @@ test("realistic pipeline saves reassigned dates, visits, unplaced stops and brie
 
   const detail = await getTripDetail(5, 99, 2);
   assert.equal(detail.tripConfig.startPoint.name, sundayStop.name);
+  // Day 2 starts at the lodging of night 1, and says so.
+  assert.equal(detail.tripConfig.startPoint.kind, "lodging");
+  assert.match(calls.find(({ sql }) => /td.day_number < \?/.test(sql)).sql, /ORDER BY \(p\.category_key = 'lodging'\) DESC/);
   assert.deepEqual(detail.insights, []);
   assert.ok(detail.briefingNotes.every(({ kind, day }) => kind === "briefing" && day === 2));
   assert.deepEqual(detail.briefingNotes.find(({ noteKind }) => noteKind === "meal")?.details, {

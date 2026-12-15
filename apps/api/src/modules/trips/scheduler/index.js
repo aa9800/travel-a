@@ -66,22 +66,33 @@ function buildSchedule(model, state) {
     overtimeMinutes: 0,
     total: state.total,
   };
-  const days = state.results.map(({ sim, evaluation }) => {
+  const days = state.results.map(({ sim, evaluation }, dayIndex) => {
     score.travelMinutes += sim.travelMinutes;
     score.walkKm += sim.walkKm;
     score.mealHits += evaluation.mealHits;
     score.mealMisses += evaluation.mealMisses;
     score.closedVisits += sim.closedVisits;
     score.overtimeMinutes += sim.overtimeMinutes;
-    return {
-      stops: sim.visits.map((visit) => ({
-        id: model.places[visit.placeIndex].id,
-        arrive: visit.arrive,
-        depart: visit.depart,
-        travelMinutesFromPrev: visit.travelMinutes,
-        kmFromPrev: visit.km,
-      })),
-    };
+    const night = model.nights[dayIndex];
+    const stops = sim.visits.map((visit) => ({
+      id: model.places[visit.placeIndex].id,
+      arrive: visit.arrive,
+      depart: visit.depart,
+      travelMinutesFromPrev: visit.travelMinutes,
+      kmFromPrev: visit.km,
+    }));
+    // A day's own lodging closes the day as its last stop (arrival only).
+    if (night?.own && sim.lodging) {
+      stops.push({
+        id: night.id,
+        arrive: sim.lodging.arrive,
+        depart: sim.lodging.arrive,
+        travelMinutesFromPrev: sim.lodging.travelMinutes,
+        kmFromPrev: sim.lodging.km,
+      });
+    }
+    // Where the day starts: the previous night's lodging, or null (day 1, or no lodging yet).
+    return { startId: model.nights[dayIndex - 1]?.id ?? null, stops };
   });
   const pool = new Set(state.pool);
   const unscheduled = model.places.filter(({ index }) => pool.has(index));

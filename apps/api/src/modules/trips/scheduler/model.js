@@ -123,11 +123,23 @@ export function buildModel(input) {
   }
   const mode = input.mode === "transit" || input.mode === "car" ? input.mode : "walk";
   const stopsInput = Array.isArray(input.stops) ? input.stops : [];
-  const places = stopsInput.map((stop, index) => buildPlace(stop, index, days));
+  // The last lodging pinned to a day is where that night is spent: the day ends there and the next
+  // day starts there. It is not a visit. A night without its own lodging stays at the previous one.
+  const lodgingByDay = new Map();
+  for (const stop of stopsInput) {
+    const fixedDay = Number(stop.fixedDay);
+    if (stop.categoryKey === "lodging" && Number.isInteger(fixedDay) && fixedDay >= 1 && fixedDay <= days.length) {
+      lodgingByDay.set(fixedDay - 1, stop);
+    }
+  }
+  const lodgings = new Set(lodgingByDay.values());
+  const places = stopsInput
+    .filter((stop) => !lodgings.has(stop))
+    .map((stop, index) => buildPlace(stop, index, days));
 
   const hasStart = Boolean(input.startPoint);
   const seen = new Set(hasStart ? ["start"] : []);
-  for (const place of places) {
+  for (const place of [...places, ...lodgings]) {
     const id = String(place.id);
     if (seen.has(id)) {
       throw new TypeError(`scheduleTrip: duplicate stop id "${place.id}"`);
@@ -135,7 +147,15 @@ export function buildModel(input) {
     seen.add(id);
   }
 
-  const indexById = places.length > 0 ? buildMatrixLookup(input.matrix, seen) : new Map();
+  const indexById = seen.size > (hasStart ? 1 : 0) ? buildMatrixLookup(input.matrix, seen) : new Map();
+  const nights = [];
+  for (let dayIndex = 0; dayIndex < days.length; dayIndex += 1) {
+    const own = lodgingByDay.get(dayIndex);
+    const previous = nights[dayIndex - 1] ?? null;
+    nights.push(own
+      ? { id: own.id, matrixIndex: indexById.get(String(own.id)), own: true }
+      : previous && { ...previous, own: false });
+  }
   for (const place of places) {
     place.matrixIndex = indexById.get(String(place.id));
   }
@@ -157,6 +177,8 @@ export function buildModel(input) {
     days,
     places,
     startMatrixIndex: hasStart ? (indexById.get("start") ?? -1) : -1,
+    // Per day: the lodging the night is spent at ({ id, matrixIndex, own }) or null.
+    nights,
     minutes: input.matrix?.minutes ?? [],
     km: input.matrix?.km ?? [],
     // Walked km per leg: matrix.walkKm when given, else whole leg in walk mode, else 0.
