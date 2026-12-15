@@ -372,3 +372,12 @@ test("the legacy optimizer does not overwrite a reserved arrival time", async (t
   const update = calls.find(({ sql, params }) => /arrival_time = /.test(sql) && /stop_order = \?/.test(sql) && params.at(-1) === 201);
   assert.match(update.sql, /arrival_time = IF\(time_locked = 1, arrival_time, \?\)/);
 });
+
+test("a reorder with a missing or duplicated stop list is rejected before the legacy fallback", async () => {
+  const { reorderWithFallback } = await import("../src/modules/trips/realisticPipeline.js");
+  const fallback = async () => assert.fail("legacy fallback used");
+  const failing = async () => { throw new Error("matrix failed"); };
+  for (const stopIds of [null, ["a", "a"], ["a", ""]]) {
+    await assert.rejects(reorderWithFallback(7, "9", 1, stopIds, { reorder: failing, fallback }), { status: 409 });
+  }
+});

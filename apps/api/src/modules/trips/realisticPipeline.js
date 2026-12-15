@@ -209,6 +209,12 @@ export function reorderTripRoute(userId, tripId, dayNumber, stopIds) {
 // Manual reorder: the realistic path first, then the legacy optimiser with the same manual order.
 // A changed stop list (409) is the caller's problem and is not retried.
 export async function reorderWithFallback(userId, tripId, dayNumber, stopIds, { reorder = reorderTripRoute, fallback }) {
+  // The legacy path tolerates a partial list, so a malformed one is rejected here for both paths.
+  if (!Array.isArray(stopIds) || stopIds.some((id) => !id) || new Set(stopIds).size !== stopIds.length) {
+    const error = new Error("장소 목록이 변경되었습니다. 일정을 새로고침해주세요.");
+    error.status = 409;
+    throw error;
+  }
   if (process.env.TRIPFLOW_OPTIMIZER !== "legacy") {
     try {
       return await reorder(userId, tripId, dayNumber, stopIds);
