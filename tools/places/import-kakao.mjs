@@ -7,7 +7,7 @@
 import mysql from "mysql2/promise";
 import { pathToFileURL } from "node:url";
 import { dbConfig } from "../db-config.mjs";
-import { hasFlag, readJsonCache, readSecret, rollbackAndLog, sleep, writeJsonCache } from "./lib/common.mjs";
+import { PUBLIC_SOURCE_TYPES, hasFlag, readJsonCache, readSecret, rollbackAndLog, sleep, writeJsonCache } from "./lib/common.mjs";
 import { findBestMatch } from "./lib/match.mjs";
 
 const KAKAO_CATEGORY_URL = "https://dapi.kakao.com/v2/local/search/category.json";
@@ -41,7 +41,7 @@ const EXCLUDED_SEGMENTS = new Set(["영화관", "도서관", "문화원", "문�
 
 // Rows a public import must not duplicate; private (user) rows do not count.
 export function isPublicRow(row) {
-  return row.source_type === "seed" || row.source_type === "ai-lab";
+  return PUBLIC_SOURCE_TYPES.includes(row.source_type);
 }
 
 export function knownKakaoIdsOf(rows) {

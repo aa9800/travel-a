@@ -11,7 +11,7 @@
 import mysql from "mysql2/promise";
 import { pathToFileURL } from "node:url";
 import { dbConfig } from "../db-config.mjs";
-import { hasFlag, readArg, readJsonCache, readSecret, rollbackAndLog, sleep, writeJsonCache } from "./lib/common.mjs";
+import { PUBLIC_SOURCE_TYPES, hasFlag, readArg, readJsonCache, readSecret, rollbackAndLog, sleep, writeJsonCache } from "./lib/common.mjs";
 import { findBestMatch } from "./lib/match.mjs";
 import { hoursFromTourIntro } from "./lib/tourHours.mjs";
 
@@ -22,32 +22,44 @@ const SOURCE = "tourapi";
 
 export class QuotaReached extends Error {}
 
-export function createTourClient(key, { maxCalls, fetchImpl = fetch }) {
+export function createTourClient(key, { maxCalls, fetchImpl = fetch, readCache = readJsonCache, writeCache = writeJsonCache }) {
   // An encoded key (contains %) goes into the URL as is; a decoded key is encoded once.
   const serviceKey = key.includes("%") ? key : encodeURIComponent(key);
+  const secrets = [...new Set([key, serviceKey, encodeURIComponent(key)])].filter(Boolean);
+  try {
+    secrets.push(decodeURIComponent(key));
+  } catch {
+    // Not a valid encoded key; the other forms are already covered.
+  }
+  const redact = (text) => secrets.reduce((out, secret) => out.split(secret).join("[REDACTED]"), String(text));
   let calls = 0;
   async function call(operation, params, cacheName) {
-    const cached = readJsonCache(cacheName);
+    const cached = readCache(cacheName);
     if (cached) return cached;
     if (calls >= maxCalls) throw new QuotaReached(`call budget ${maxCalls} reached`);
     calls += 1;
     if (calls > 1) await sleep(CALL_GAP_MS);
-    const query = new URLSearchParams({ MobileOS: "ETC", MobileApp: "TripFlow", _type: "json", ...params });
-    const response = await fetchImpl(`${BASE_URL}/${operation}?serviceKey=${serviceKey}&${query}`);
-    const text = await response.text();
-    let body;
     try {
-      body = JSON.parse(text);
-    } catch {
-      // Errors come back as XML/text; never echo the URL (it carries the key).
-      throw new Error(`${operation}: HTTP ${response.status}, non-JSON response ${text.slice(0, 120)}`);
+      const query = new URLSearchParams({ MobileOS: "ETC", MobileApp: "TripFlow", _type: "json", ...params });
+      const response = await fetchImpl(`${BASE_URL}/${operation}?serviceKey=${serviceKey}&${query}`);
+      const text = await response.text();
+      let body;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        // Errors come back as XML/text; never echo the URL (it carries the key).
+        throw new Error(`${operation}: HTTP ${response.status}, non-JSON response ${text.slice(0, 120)}`);
+      }
+      const code = body?.response?.header?.resultCode;
+      if (code !== "0000") throw new Error(`${operation}: result ${code ?? "missing"} ${body?.response?.header?.resultMsg ?? ""}`);
+      const items = body.response.body?.items?.item ?? [];
+      const result = Array.isArray(items) ? items : [items];
+      writeCache(cacheName, result);
+      return result;
+    } catch (error) {
+      // A fresh error: the original (and its cause chain) may carry the request URL.
+      throw new Error(redact(error?.message ?? error));
     }
-    const code = body?.response?.header?.resultCode;
-    if (code !== "0000") throw new Error(`${operation}: result ${code ?? "missing"} ${body?.response?.header?.resultMsg ?? ""}`);
-    const items = body.response.body?.items?.item ?? [];
-    const result = Array.isArray(items) ? items : [items];
-    writeJsonCache(cacheName, result);
-    return result;
   }
   return { call, get calls() { return calls; } };
 }
@@ -60,12 +72,33 @@ export async function lookupHours(client, place) {
   );
   const candidates = nearby
     .filter((item) => item.mapx && item.mapy && item.title)
-    .map((item) => ({ lat: Number(item.mapy), lng: Number(item.mapx), names: [item.title], item }));
+    .map((item) => ({ lat: Number(item.mapy), lng: Number(item.mapx), names: [item.title], item }))
+    .filter((candidate) => Number.isFinite(candidate.lat) && Number.isFinite(candidate.lng));
   const match = findBestMatch({ lat: place.lat, lng: place.lng, names: [place.name] }, candidates, { maxMeters: RADIUS_METERS });
   if (!match) return { status: "no match" };
   const { contentid: contentId, contenttypeid: contentTypeId } = match.candidate.item;
   const [intro] = await client.call("detailIntro2", { contentId, contentTypeId }, `tour/intro_${contentId}.json`);
   return { ...hoursFromTourIntro(contentTypeId, intro), contentId, title: match.candidate.item.title };
+}
+
+// Public places whose hours are unknown. A limit is a bound parameter, and only a positive safe integer counts.
+export function buildPlacesQuery(limit) {
+  const placeholders = PUBLIC_SOURCE_TYPES.map(() => "?").join(", ");
+  const params = [...PUBLIC_SOURCE_TYPES];
+  let limitClause = "";
+  if (Number.isSafeInteger(limit) && limit > 0) {
+    limitClause = "LIMIT ?";
+    params.push(limit);
+  }
+  const sql = `
+      SELECT p.id, p.name, p.lat, p.lng
+      FROM places p
+      INNER JOIN place_profiles pp ON pp.place_id = p.id
+      WHERE p.source_type IN (${placeholders}) AND pp.hours_known = 0 AND p.lat IS NOT NULL AND p.lng IS NOT NULL
+      ORDER BY p.id
+      ${limitClause}
+    `;
+  return { sql, params };
 }
 
 async function saveHours(connection, placeId, week) {
@@ -98,14 +131,8 @@ async function main() {
   const connection = await mysql.createConnection(dbConfig);
   const stats = { places: 0, saved: 0, noMatch: 0, unknown: 0, unsupported: 0, stoppedAtQuota: false };
   try {
-    const [places] = await connection.query(`
-      SELECT p.id, p.name, p.lat, p.lng
-      FROM places p
-      INNER JOIN place_profiles pp ON pp.place_id = p.id
-      WHERE p.source_type <> 'user' AND pp.hours_known = 0 AND p.lat IS NOT NULL AND p.lng IS NOT NULL
-      ORDER BY p.id
-      ${limit > 0 ? `LIMIT ${Math.floor(limit)}` : ""}
-    `);
+    const { sql, params } = buildPlacesQuery(limit);
+    const [places] = await connection.query(sql, params);
     for (const place of places) {
       let result;
       try {
