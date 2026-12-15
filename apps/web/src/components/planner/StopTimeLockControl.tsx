@@ -45,9 +45,9 @@ export function StopTimeLockControl({ stop, onLockChange, onTimeChange }: StopTi
         <span aria-hidden="true">:</span>
         <select
           value={minute}
-          disabled={!locked}
+          disabled={!locked || !hour}
           aria-label={`${timeLabel} ${t("setup.minute")}`}
-          onChange={(event) => onTimeChange(joinTime(hour || "10", event.target.value))}
+          onChange={(event) => onTimeChange(joinTime(hour, event.target.value))}
         >
           {minute ? null : <option value="">--</option>}
           {minutes.map((value) => <option key={value} value={value}>{value}</option>)}

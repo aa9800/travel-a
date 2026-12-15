@@ -147,6 +147,8 @@ export function buildServerBriefingLines(
           key: details.suggestTransit ? "planner.briefing.walkOverTransit" : "planner.briefing.walkOver",
           params: { km: details.km.toFixed(1), cap: details.capKm.toFixed(1) },
         };
+      case "fixed_time_ignored":
+        return { key: "planner.briefing.fixedTimeIgnored", params: { name: details.placeName, time: details.time } };
       default:
         return { text: message };
     }
