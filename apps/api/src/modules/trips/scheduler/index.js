@@ -4,7 +4,7 @@ import { buildMealSlots } from "./meals.js";
 import { buildModel } from "./model.js";
 import { buildNotes } from "./notes.js";
 import { createRandom } from "./random.js";
-import { createEvaluator } from "./solution.js";
+import { allowedOnDay, createEvaluator } from "./solution.js";
 
 export {
   BAR_EVENING_START_MINUTE,
@@ -42,8 +42,13 @@ export function scheduleTrip(input) {
 
 export function scheduleOrderedTrip(input, orderedStopIdsByDay) {
   const model = buildModel(input);
-  const indexById = new Map(model.places.map(({ id, index }) => [id, index]));
-  const days = orderedStopIdsByDay.map((ids) => ids.map((id) => indexById.get(id)));
+  const indexById = new Map(model.places.map(({ id, index }) => [String(id), index]));
+  // Keep the requested order; a stop pinned to another day (or unknown) goes to the pool.
+  const days = orderedStopIdsByDay.map((ids, dayIndex) =>
+    ids
+      .map((id) => indexById.get(String(id)))
+      .filter((index) => index !== undefined && allowedOnDay(model.places[index], dayIndex)),
+  );
   const scheduled = new Set(days.flat());
   const pool = model.places.filter(({ index }) => !scheduled.has(index)).map(({ index }) => index);
   const evaluator = createEvaluator(model, buildMealSlots(model));

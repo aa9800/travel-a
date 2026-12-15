@@ -320,3 +320,25 @@ test("planner reorder rejects a stale stop list without writing route data", asy
   assert.ok(calls.some(({ sql }) => sql === "ROLLBACK"));
   assert.ok(!calls.some(({ sql }) => /INSERT INTO trip_analyses|UPDATE trip_stops|^COMMIT$/.test(sql)));
 });
+
+test("manual reorder falls back to the legacy optimiser except for a changed stop list", async () => {
+  const { reorderWithFallback } = await import("../src/modules/trips/realisticPipeline.js");
+  const calls = [];
+  const fallback = async (...args) => { calls.push(args); return true; };
+  const failing = async () => { throw new Error("matrix failed"); };
+  assert.equal(await reorderWithFallback(7, "9", 2, ["a", "b"], { reorder: failing, fallback }), true);
+  assert.deepEqual(calls, [[7, "9", { manualOrderByDay: { 2: ["a", "b"] } }]]);
+
+  const conflict = Object.assign(new Error("changed"), { status: 409 });
+  await assert.rejects(reorderWithFallback(7, "9", 2, ["a"], { reorder: async () => { throw conflict; }, fallback }), conflict);
+  assert.equal(calls.length, 1);
+
+  const previous = process.env.TRIPFLOW_OPTIMIZER;
+  process.env.TRIPFLOW_OPTIMIZER = "legacy";
+  try {
+    await reorderWithFallback(7, "9", 1, ["c"], { reorder: async () => assert.fail("realistic path used"), fallback });
+  } finally {
+    if (previous === undefined) delete process.env.TRIPFLOW_OPTIMIZER; else process.env.TRIPFLOW_OPTIMIZER = previous;
+  }
+  assert.deepEqual(calls[1], [7, "9", { manualOrderByDay: { 1: ["c"] } }]);
+});

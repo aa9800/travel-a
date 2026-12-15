@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_PREFS, LUNCH_WINDOW, OVERTIME_HARD_LIMIT_MINUTES, W_MEAL_TOO_SOON } from "./constants.js";
-import { W_BAR_BEFORE_EVENING, mealFitFor, mealWaitStart, scheduleTrip } from "./index.js";
+import { W_BAR_BEFORE_EVENING, mealFitFor, mealWaitStart, scheduleOrderedTrip, scheduleTrip } from "./index.js";
 import { buildMealSlots, inWindow, mealWindow } from "./meals.js";
 import { buildModel } from "./model.js";
 import { evaluateDay } from "./objective.js";
@@ -671,4 +671,15 @@ test("walk mode keeps stops over the walking cap and suggests transit", () => {
   assert.equal(note.details.capKm, 3);
   assert.equal(note.details.suggestTransit, true);
   assert.ok(note.details.km > 3);
+});
+
+test("an ordered schedule keeps the requested order but never places a pinned stop on another day", () => {
+  const input = inputFor([{ id: 1 }, { id: "pinned", fixedDay: 2 }, { id: 3 }], {
+    days: [day(0), day(1)],
+    leg: () => 5,
+  });
+  const result = scheduleOrderedTrip(input, [[3, "pinned", 1], []]);
+  assert.deepEqual(result.days[0].stops.map(({ id }) => id), [3, 1]);
+  assert.ok(!result.days[0].stops.some(({ id }) => id === "pinned"));
+  assert.deepEqual(result.unscheduled, ["pinned"]);
 });

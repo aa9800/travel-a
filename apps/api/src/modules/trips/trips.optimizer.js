@@ -1,5 +1,5 @@
 import { clamp, getTravelLeg, haversineDistanceKm, roundTo } from "../routing/travelEstimate.js";
-import { runTripOptimization } from "./realisticPipeline.js";
+import { reorderWithFallback, runTripOptimization } from "./realisticPipeline.js";
 import {
   DEFAULT_DAY_END_MINUTE,
   DEFAULT_DAY_START_MINUTE,
@@ -2041,4 +2041,8 @@ async function buildLegacyPlan({ dayRows, stopRows, startPoint, theme, travelReg
 
 export async function optimizeTripRoute(userId, tripId, options = {}) {
   return runTripOptimization(userId, tripId, options, buildLegacyPlan);
+}
+
+export function reorderTrip(userId, tripId, dayNumber, stopIds) {
+  return reorderWithFallback(userId, tripId, dayNumber, stopIds, { fallback: optimizeTripRoute });
 }
