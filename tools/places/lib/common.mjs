@@ -42,3 +42,15 @@ export function writeJsonCache(name, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(data));
 }
+
+// Rolls back after a failed step. A failing rollback is logged with the original error instead of
+// hiding it; the caller still rethrows the original error.
+export async function rollbackAndLog(connection, originalError) {
+  try {
+    await connection.rollback();
+  } catch (rollbackError) {
+    console.error(
+      `rollback failed (${rollbackError.message}) after error: ${originalError?.message ?? originalError}`,
+    );
+  }
+}

@@ -7,7 +7,7 @@
 import mysql from "mysql2/promise";
 import { pathToFileURL } from "node:url";
 import { dbConfig } from "../db-config.mjs";
-import { hasFlag, readJsonCache, readSecret, sleep, writeJsonCache } from "./lib/common.mjs";
+import { hasFlag, readJsonCache, readSecret, rollbackAndLog, sleep, writeJsonCache } from "./lib/common.mjs";
 import { findBestMatch } from "./lib/match.mjs";
 
 const KAKAO_CATEGORY_URL = "https://dapi.kakao.com/v2/local/search/category.json";
@@ -38,6 +38,15 @@ const GROUPS = [
 
 // Not trip stops even though Kakao files them under food or culture.
 const EXCLUDED_SEGMENTS = new Set(["영화관", "도서관", "문화원", "문화센터", "연습실", "공연기획사", "푸드코트", "구내식당", "편의점"]);
+
+// Rows a public import must not duplicate; private (user) rows do not count.
+export function isPublicRow(row) {
+  return row.source_type === "seed" || row.source_type === "ai-lab";
+}
+
+export function knownKakaoIdsOf(rows) {
+  return new Set(rows.filter((row) => row.provider === "kakao").map((row) => String(row.provider_place_id)));
+}
 
 export function categorySegments(categoryName) {
   return String(categoryName ?? "")
@@ -136,11 +145,9 @@ async function main() {
     const [existing] = await connection.query(
       "SELECT id, name, lat, lng, provider, provider_place_id, source_type FROM places",
     );
-    const knownKakaoIds = new Set(
-      existing.filter((row) => row.provider === "kakao").map((row) => String(row.provider_place_id)),
-    );
-    const publicRows = existing
-      .filter((row) => row.source_type === "seed" || row.source_type === "ai-lab")
+    const publicExisting = existing.filter(isPublicRow);
+    const knownKakaoIds = knownKakaoIdsOf(publicExisting);
+    const publicRows = publicExisting
       .map((row) => ({ lat: Number(row.lat), lng: Number(row.lng), names: [row.name] }));
 
     const nextId = createIdFactory();
@@ -193,7 +200,7 @@ async function main() {
     await connection.commit();
     console.log("done");
   } catch (error) {
-    await connection.rollback().catch(() => {});
+    await rollbackAndLog(connection, error);
     throw error;
   } finally {
     await connection.end();

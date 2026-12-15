@@ -4,10 +4,10 @@
 //
 // kakao: exact segments of a Kakao category_name ("음식점 > 한식 > 육류,고기" -> 한식, 육류,고기)
 // osm:   values of the OSM cuisine tag (";"-separated) or amenity (bar, pub, ice_cream, ...)
-// name:  regex tested on the place name
+// name:  regex tested on the place name; nameExcept (optional) vetoes a name match ("Espresso Bar")
 
 export const PROFILE_RULES = [
-  { cuisine: "bar", mealFit: ["dinner", "bar"], stay: 90, kakao: ["술집"], osm: ["bar", "pub", "biergarten", "wine_bar"], name: /이자카야|포차|와인바|호프|izakaya|\bpub\b|\bbar\b/i },
+  { cuisine: "bar", mealFit: ["dinner", "bar"], stay: 90, kakao: ["술집"], osm: ["bar", "pub", "biergarten", "wine_bar"], name: /이자카야|포차|와인바|호프|izakaya|\bpub\b|\bbar\b/i, nameExcept: /coffee|espresso|cafe|roast|커피|카페/i },
   { cuisine: "bbq", mealFit: ["dinner", "bar"], stay: 90, kakao: ["육류,고기", "삼겹살", "갈비", "곱창,막창", "양꼬치"], osm: ["korean_bbq", "barbecue", "bbq"], name: /고깃집|삼겹|갈비|곱창|막창/ },
   { cuisine: "chicken", mealFit: ["dinner", "bar"], stay: 75, kakao: ["치킨"], osm: ["chicken", "fried_chicken"] },
   { cuisine: "korean_soup", mealFit: ["lunch", "dinner"], stay: 50, kakao: ["국밥", "해장국", "설렁탕", "곰탕", "감자탕", "순대", "찌개,전골", "삼계탕"], osm: ["korean_soup", "soup"], name: /국밥|해장국|설렁탕|곰탕|감자탕|순대국/ },
@@ -76,7 +76,7 @@ export function deriveProfile(place) {
     (rule) =>
       rule.kakao.some((keyword) => segments.has(keyword)) ||
       rule.osm.some((value) => osmValues.has(value)) ||
-      (rule.name !== undefined && rule.name.test(name)),
+      (rule.name !== undefined && rule.name.test(name) && !rule.nameExcept?.test(name)),
   );
   const chosen = index >= 0 ? PROFILE_RULES[index] : fallback;
   return {

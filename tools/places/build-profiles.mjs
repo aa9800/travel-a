@@ -2,16 +2,16 @@
 //   node tools/places/build-profiles.mjs [--dry-run] [--refresh-osm]
 // OSM data (ODbL) comes from four Overpass bbox queries over Seoul, cached in
 // tools/places/cache/osm/ and reused unless --refresh-osm. A DB place is paired with the OSM
-// object of the most similar name within 80 m; its opening_hours (when the parser understands it)
+// object of the most similar name within 80 m; its opening_hours (when the parser understands it and it has no PH/SH rule)
 // and cuisine are used. cuisine / meal_fit / typical_stay_minutes come from lib/profileRules.mjs.
 // Rerunnable: each place's profile and hours are replaced.
 import mysql from "mysql2/promise";
 import net from "node:net";
 import { pathToFileURL } from "node:url";
 import { dbConfig } from "../db-config.mjs";
-import { hasFlag, readJsonCache, sleep, writeJsonCache } from "./lib/common.mjs";
+import { hasFlag, readJsonCache, rollbackAndLog, sleep, writeJsonCache } from "./lib/common.mjs";
 import { findBestMatch } from "./lib/match.mjs";
-import { parseOpeningHours } from "./lib/openingHours.mjs";
+import { hoursFromOsm } from "./lib/openingHours.mjs";
 import { deriveProfile } from "./lib/profileRules.mjs";
 
 const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
@@ -115,7 +115,7 @@ async function main() {
     const [places] = await connection.query(
       "SELECT id, name, category_key, lat, lng, provider, raw_payload_json FROM places",
     );
-    const stats = { places: places.length, osmMatched: 0, hoursKnown: 0, hoursUnparsed: 0, cuisine: 0, mealFit: 0, food: 0 };
+    const stats = { places: places.length, osmMatched: 0, hoursKnown: 0, hoursUnparsed: 0, hoursHoliday: 0, cuisine: 0, mealFit: 0, food: 0 };
     const profiles = [];
     const hours = [];
     for (const place of places) {
@@ -133,8 +133,9 @@ async function main() {
         osmAmenity: tags.amenity,
         name: place.name,
       });
-      const intervals = tags.opening_hours ? parseOpeningHours(tags.opening_hours) : null;
-      if (tags.opening_hours && !intervals) stats.hoursUnparsed += 1;
+      const { intervals, status } = hoursFromOsm(tags.opening_hours);
+      if (status === "unparsed") stats.hoursUnparsed += 1;
+      if (status === "holiday") stats.hoursHoliday += 1;
       if (intervals) {
         stats.hoursKnown += 1;
         for (const span of intervals) hours.push([place.id, span.weekday, span.open, span.close, "osm"]);
@@ -176,7 +177,7 @@ async function main() {
     for (let i = 0; i < hours.length; i += 500) {
       const chunk = hours.slice(i, i + 500);
       await connection.query(
-        `INSERT IGNORE INTO place_opening_hours (place_id, weekday, open_minute, close_minute, source)
+        `INSERT INTO place_opening_hours (place_id, weekday, open_minute, close_minute, source)
          VALUES ${chunk.map(() => "(?, ?, ?, ?, ?)").join(", ")}`,
         chunk.flat(),
       );
@@ -184,7 +185,7 @@ async function main() {
     await connection.commit();
     console.log("done");
   } catch (error) {
-    await connection.rollback().catch(() => {});
+    await rollbackAndLog(connection, error);
     throw error;
   } finally {
     await connection.end();

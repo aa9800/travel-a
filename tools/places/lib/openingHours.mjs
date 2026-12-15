@@ -6,7 +6,10 @@
 // rules separated by ", " (added to those days); weekday lists and ranges ("Mo-Fr", "Sa,Su",
 // "Fr-Mo"); several time spans per day (break time); spans past midnight ("18:00-02:00" or
 // "18:00-26:00" become close > 1440); "off" / "closed"; rules for PH only are ignored.
-// Days no rule names are closed, as in OSM.
+// Days no rule names are closed, as in OSM. A ", off" rule clears the days it names; any other
+// rule that overlaps a time span already set for a day is ambiguous (replace or merge?), so the
+// whole tag is not understood (null). PH / SH rules are dropped because dates cannot be stored;
+// parseOpeningHoursDetailed and hoursFromOsm report that so callers need not trust such hours.
 
 const DAY_CODES = ["mo", "tu", "we", "th", "fr", "sa", "su"];
 const HOLIDAY_CODES = new Set(["ph", "sh"]);
@@ -20,10 +23,12 @@ function parseDays(selector) {
   if (!DAY_SELECTOR.test(selector)) return null;
   const days = new Set();
   let holidaysOnly = true;
+  let hasHoliday = false;
   for (const part of selector.split(",")) {
     const [from, to] = part.split("-");
     if (HOLIDAY_CODES.has(from) || HOLIDAY_CODES.has(to)) {
       if (to !== undefined) return null;
+      hasHoliday = true;
       continue;
     }
     holidaysOnly = false;
@@ -34,7 +39,7 @@ function parseDays(selector) {
       if (i === end) break;
     }
   }
-  return { days: [...days], holidaysOnly };
+  return { days: [...days], holidaysOnly, hasHoliday };
 }
 
 function parseSpans(text) {
@@ -59,7 +64,7 @@ function parseRule(rule) {
   const m = /^(?:(\S+)\s+)?(\S+)$/.exec(rule);
   if (!m) return null;
   const [, selector, body] = m;
-  const parsedDays = selector === undefined ? { days: [0, 1, 2, 3, 4, 5, 6], holidaysOnly: false } : parseDays(selector);
+  const parsedDays = selector === undefined ? { days: [0, 1, 2, 3, 4, 5, 6], holidaysOnly: false, hasHoliday: false } : parseDays(selector);
   if (!parsedDays) return null;
   const spans = body === "off" || body === "closed" ? [] : parseSpans(body);
   if (!spans) return null;
@@ -96,15 +101,25 @@ function normalize(text) {
 
 // Returns [{ weekday 0=Mon..6=Sun, open, close }] sorted, or null when not understood.
 export function parseOpeningHours(raw) {
+  return parseOpeningHoursDetailed(raw)?.intervals ?? null;
+}
+
+// Same parse, but { intervals, holidayRules } where holidayRules is true when the tag has a PH or
+// SH rule whose date-specific effect is not in intervals.
+export function parseOpeningHoursDetailed(raw) {
   if (typeof raw !== "string") return null;
   const text = normalize(raw);
   if (!text || text.includes("||")) return null;
   if (text === "24/7" || text === "24시간" || text === "24 hours") {
-    return DAY_CODES.map((_, weekday) => ({ weekday, open: 0, close: MINUTES_PER_DAY }));
+    return {
+      intervals: DAY_CODES.map((_, weekday) => ({ weekday, open: 0, close: MINUTES_PER_DAY })),
+      holidayRules: false,
+    };
   }
 
   const week = Array.from({ length: 7 }, () => []);
   let anyRule = false;
+  let holidayRules = false;
   for (const segment of text.split(";")) {
     const trimmed = segment.trim();
     if (!trimmed) continue;
@@ -112,23 +127,41 @@ export function parseOpeningHours(raw) {
     for (const ruleText of splitAdditional(trimmed)) {
       const rule = parseRule(ruleText.trim());
       if (!rule) return null;
+      if (rule.hasHoliday) holidayRules = true;
       if (rule.holidaysOnly) continue;
       anyRule = true;
       for (const day of rule.days) {
-        if (!touched.has(day)) {
+        if (rule.spans.length === 0) {
           week[day] = [];
-          touched.add(day);
+        } else if (!touched.has(day)) {
+          week[day] = [...rule.spans];
+        } else {
+          week[day].push(...rule.spans);
         }
-        week[day].push(...rule.spans);
+        touched.add(day);
       }
     }
   }
   if (!anyRule) return null;
 
-  return week.flatMap((spans, weekday) =>
-    spans
-      .slice()
-      .sort((a, b) => a.open - b.open)
-      .map((span) => ({ weekday, open: span.open, close: span.close })),
-  );
+  const intervals = [];
+  for (const [weekday, spans] of week.entries()) {
+    const sorted = spans.slice().sort((a, b) => a.open - b.open);
+    for (let i = 1; i < sorted.length; i += 1) {
+      if (sorted[i].open < sorted[i - 1].close) return null;
+    }
+    intervals.push(...sorted.map((span) => ({ weekday, open: span.open, close: span.close })));
+  }
+  return { intervals, holidayRules };
+}
+
+// What build-profiles stores for an OSM opening_hours tag. Hours with PH / SH rules are not
+// stored as known: they would claim a normal day on public holidays (e.g. "PH off").
+// status: "none" (no tag), "unparsed", "holiday", "known".
+export function hoursFromOsm(raw) {
+  if (!raw) return { intervals: null, status: "none" };
+  const parsed = parseOpeningHoursDetailed(raw);
+  if (!parsed) return { intervals: null, status: "unparsed" };
+  if (parsed.holidayRules) return { intervals: null, status: "holiday" };
+  return { intervals: parsed.intervals, status: "known" };
 }

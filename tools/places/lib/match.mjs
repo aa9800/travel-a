@@ -70,6 +70,8 @@ export function nameSimilarity(a, b) {
   const y = normalizeName(b);
   if (!x || !y) return 0;
   if (x === y) return 1;
+  // A name made only of generic words ("카페", "성수 커피") says nothing about identity.
+  if (!strongTokens(a).length || !strongTokens(b).length) return 0;
   if (Math.min(x.length, y.length) >= 2 && (x.includes(y) || y.includes(x))) return 1;
   if (oneTokenSetCoversOther(strongTokens(a), strongTokens(b))) return SHARED_TOKEN_SIMILARITY;
   const gx = bigrams(x);
