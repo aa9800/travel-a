@@ -385,3 +385,29 @@ test("a reorder with a missing or duplicated stop list is rejected before the le
     await assert.rejects(reorderWithFallback(7, "9", 1, stopIds, { reorder: failing, fallback }), { status: 409 });
   }
 });
+
+test("only the trip stop's own category makes a lodging, not the place profile", async (t) => {
+  const { calls } = setUp(t, {
+    stops: [makeStop(201, DAYS[0], { day_locked: 1 }), makeStop(202, DAYS[0])],
+    handle(sql) {
+      if (/LEFT JOIN place_profiles/.test(sql)) {
+        return [[{ id: 301, category_key: "lodging", hours_known: 0, typical_stay_minutes: 30 }]];
+      }
+    },
+  });
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  const visit = calls.find(({ sql, params }) => /arrival_time = \?/.test(sql) && params.at(-1) === 201);
+  assert.notEqual(visit.params[1], visit.params[2]);
+});
+
+test("a reorder picks the night's lodging from the new order", async (t) => {
+  const lodging = { category_key: "lodging" };
+  const { calls } = setUp(t, {
+    stops: [makeStop(201), makeStop(202, DAYS[0], lodging), makeStop(203, DAYS[0], lodging)],
+  });
+  assert.equal(await reorderTripRoute(5, 99, 1, ["203", "201", "202"]), true);
+  const updates = calls.filter(({ sql }) => /SET\s+stop_order = \?/.test(sql));
+  assert.deepEqual(updates.map(({ params }) => [params.at(-1), params[0]]), [[203, 1], [201, 2], [202, 3]]);
+  const night = updates.find(({ params }) => params.at(-1) === 202);
+  assert.equal(night.params[1], night.params[2]);
+});

@@ -797,3 +797,32 @@ test("the last day does not go back to a lodging booked for earlier nights", () 
   assert.equal(model.nights[0].id, "H");
   assert.equal(model.nights[1], null);
 });
+
+test("the way back to the lodging is walked but is not overtime", () => {
+  const input = inputFor(
+    [{ id: "A", stayMinutes: 60 }, { id: "H", categoryKey: "lodging", fixedDay: 1 }],
+    { days: [day(0, 600, 660)], leg: () => 12 },
+  );
+  const result = scheduleTrip(input);
+  assert.deepEqual(result.days[0].stops.map(({ id }) => id), ["A", "H"]);
+  assert.equal(result.score.overtimeMinutes, 0);
+  assert.equal(result.score.walkKm, 1);
+  assert.equal(result.days[0].stops[1].arrive, 672);
+});
+
+test("with two lodgings on a day only the last one is that night's lodging", () => {
+  const input = inputFor(
+    [
+      { id: "H1", categoryKey: "lodging", fixedDay: 1, stayMinutes: 30 },
+      { id: "A" },
+      { id: "H2", categoryKey: "lodging", fixedDay: 1 },
+    ],
+    { days: [day(0), day(1)], leg: () => 10 },
+  );
+  const result = scheduleTrip(input);
+  const stops = result.days[0].stops;
+  assert.equal(stops.at(-1).id, "H2");
+  const first = stops.find(({ id }) => id === "H1");
+  assert.equal(first.depart - first.arrive, 30);
+  assert.equal(result.days[1].startId, "H2");
+});

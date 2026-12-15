@@ -37,6 +37,10 @@ export function toSchedulerDay(dateValue, startMinute, endMinute) {
   return { date, weekday: (weekday + 6) % 7, startMinute, endMinute };
 }
 
+function schedulerCategory(categoryKey) {
+  return categoryKey === "lodging" ? "attraction" : categoryKey;
+}
+
 async function buildRealisticPlan(
   connection,
   { dayRows, stopRows, theme, startPoint, travelRegion },
@@ -46,7 +50,8 @@ async function buildRealisticPlan(
   const endMinute = parseTimeToMinutes(theme.endTime, DEFAULT_DAY_END_MINUTE);
   const days = dayRows.map((day) => toSchedulerDay(day.date, startMinute, endMinute));
   const dayIndexById = new Map(dayRows.map((day, index) => [String(day.id), index]));
-  const { validStops, invalidStops } = splitDayStopsForRouting(stopRows);
+  // A manual order decides which of a day's lodgings comes last, so the stops follow it.
+  const { validStops, invalidStops } = splitDayStopsForRouting(manualOrder ? manualOrder.stopsByDay.flat() : stopRows);
   const profiles = await loadPlaceProfiles(connection, validStops.map((stop) => stop.place_id));
   const stops = validStops.map((stop) => {
     const profile = profiles.get(String(stop.place_id)) ?? null;
@@ -55,8 +60,8 @@ async function buildRealisticPlan(
       name: stop.name,
       lat: stop.lat,
       lng: stop.lng,
-      // The trip stop marks the lodging; the profile category never overrides it.
-      categoryKey: isLodgingStop(stop) ? "lodging" : (profile?.categoryKey ?? stop.category_key),
+      // Only the trip stop marks a lodging; a profile category never makes or unmakes one.
+      categoryKey: isLodgingStop(stop) ? "lodging" : schedulerCategory(profile?.categoryKey ?? stop.category_key),
       profile,
       stayMinutes: Number(stop.stay_minutes) || profile?.typicalStayMinutes || 60,
       fixedDay: isFixedDayStop(stop) ? dayIndexById.get(String(stop.trip_day_id)) + 1 : undefined,
