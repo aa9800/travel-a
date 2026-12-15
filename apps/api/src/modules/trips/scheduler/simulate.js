@@ -46,7 +46,12 @@ export function simulateDay(model, dayIndex, order, anchor) {
       canTakeDinnerBreak,
     );
     const { start, closed } = reserved
-      ? { start: Math.max(reached, place.fixedStart), closed: reached > place.fixedStart }
+      ? {
+        start: Math.max(reached, place.fixedStart),
+        // Late, or the booked slot falls outside opening hours.
+        closed: reached > place.fixedStart ||
+          earliestVisitStart(intervals, place.fixedStart, place.stay, 0).closed,
+      }
       : mealWait === null
         ? earliestVisitStart(intervals, reached, place.stay, MAX_WAIT_FOR_OPENING_MINUTES)
         : { start: mealWait.start, closed: false };

@@ -150,13 +150,16 @@ export async function loadTripOptimization(connection, userId, tripIdNumber) {
 async function updateRouteStop(connection, visit, index) {
   const { stop, arrive, depart, travelMinutesFromPrev, kmFromPrev } = visit;
   const position = mapPositionForIndex(index);
+  // The legacy optimizer does not know reservations, so a reserved time is kept as stored.
+  const timeColumns = visit.scheduledTime
+    ? "arrival_time = ?,\n        leave_time = ?,"
+    : "arrival_time = IF(time_locked = 1, arrival_time, ?),\n        leave_time = IF(time_locked = 1, leave_time, ?),";
   await connection.execute(
     `
       UPDATE trip_stops
       SET
         stop_order = ?,
-        arrival_time = IF(time_locked = 1, arrival_time, ?),
-        leave_time = IF(time_locked = 1, leave_time, ?),
+        ${timeColumns}
         travel_minutes_from_prev = ?,
         distance_km_from_prev = ?,
         congestion_score = ?,

@@ -715,3 +715,21 @@ test("a reservation outside the day window is ignored with a note", () => {
   assert.deepEqual(result.unscheduled, []);
   assert.ok(result.notes.some((note) => note.kind === "fixed_time_ignored" && note.stopId === "x"));
 });
+
+test("a reservation may run past the day end, must respect opening hours, and an ignored one names its day", () => {
+  const late = scheduleTrip(inputFor([{ id: "dinner", stayMinutes: 60, fixedDay: 1, fixedStartMinute: 1170 }], {
+    days: [day(0, 600, 1200)],
+  }));
+  assert.deepEqual(late.unscheduled, []);
+  assert.equal(late.days[0].stops[0].arrive, 1170);
+
+  const closed = scheduleTrip(inputFor([
+    { id: "opens-noon", stayMinutes: 60, fixedDay: 1, fixedStartMinute: 660, profile: profile([{ weekday: 0, open: 720, close: 1080 }]) },
+  ]));
+  assert.deepEqual(closed.unscheduled, ["opens-noon"]);
+
+  const ignored = scheduleTrip(inputFor([{ id: "x", name: "X", fixedDay: 1, fixedStartMinute: 1300 }]));
+  const note = ignored.notes.find((item) => item.kind === "fixed_time_ignored");
+  assert.equal(note.day, 1);
+  assert.deepEqual(note.details, { placeName: "X", time: "21:40" });
+});

@@ -36,13 +36,13 @@ function buildPlace(stop, index, days) {
   const stay = resolveStayMinutes(stop);
   const intervals = buildWeekdayIntervals(stop.profile);
   // A reservation: the visit starts exactly at this minute on the fixed day. Ignored when there is
-  // no fixed day or the visit does not fit that day's window.
+  // no fixed day or the start is outside that day's window (the visit itself may run late).
   const fixedStartRaw = stop.fixedStartMinute;
   const fixedStartGiven = fixedStartRaw !== undefined && fixedStartRaw !== null;
   const fixedStartNumber = Number(fixedStartRaw);
   const fixedStartDay = hasFixedDay ? days[fixedDay - 1] : null;
   const hasFixedStart = fixedStartGiven && Number.isInteger(fixedStartNumber) && fixedStartDay !== null &&
-    fixedStartNumber >= fixedStartDay.startMinute && fixedStartNumber + stay <= fixedStartDay.endMinute;
+    fixedStartNumber >= fixedStartDay.startMinute && fixedStartNumber < fixedStartDay.endMinute;
   const allowedDays = days.map((day, dayIndex) => {
     if (hasFixedDay && dayIndex + 1 !== fixedDay) return false;
     if (day.startMinute + stay > day.endMinute) return false;
@@ -62,6 +62,7 @@ function buildPlace(stop, index, days) {
     fixedDayInvalid: stop.fixedDay !== undefined && stop.fixedDay !== null && !hasFixedDay,
     fixedStart: hasFixedStart ? fixedStartNumber : null,
     fixedStartInvalid: fixedStartGiven && !hasFixedStart,
+    fixedStartRequested: fixedStartGiven && Number.isFinite(fixedStartNumber) ? fixedStartNumber : null,
     intervals,
     allowedDays,
     allowedDayCount: allowedDays.filter(Boolean).length,

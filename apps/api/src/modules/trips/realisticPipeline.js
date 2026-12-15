@@ -116,6 +116,8 @@ async function buildRealisticPlan(
       previousIndex = currentIndex;
       return {
         ...visit,
+        // The scheduler placed reservations itself; write its times as computed.
+        scheduledTime: true,
         stop: stopsById.get(visit.id),
         mode: walkKm === visit.kmFromPrev ? "walk" : transportType,
       };

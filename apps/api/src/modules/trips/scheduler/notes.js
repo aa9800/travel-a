@@ -133,6 +133,11 @@ export function buildNotes(model, dayResults, unscheduled) {
       notes.push({
         kind: "fixed_time_ignored",
         stopId: place.id,
+        day: place.fixedDay ?? 1,
+        details: {
+          placeName: place.name,
+          time: place.fixedStartRequested === null ? null : formatMinute(place.fixedStartRequested),
+        },
         message: `${place.name}의 예약 시간이 그날 일정 범위 밖이거나 고정 일차가 없어 시간 고정을 적용하지 않음`,
       });
     }
