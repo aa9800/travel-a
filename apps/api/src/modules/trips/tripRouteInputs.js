@@ -92,8 +92,14 @@ export function isLodgingStop(stop) {
   return stop?.category_key === "lodging";
 }
 
+// 1 when the stop's arrival time is a reservation the optimizer must keep.
+export function normalizeTimeLocked(value) {
+  return normalizeDayLocked(value);
+}
+
 export function isFixedDayStop(stop) {
-  return isLodgingStop(stop) || normalizeDayLocked(stop?.day_locked) === 1;
+  return isLodgingStop(stop) || normalizeDayLocked(stop?.day_locked) === 1 ||
+    normalizeTimeLocked(stop?.time_locked) === 1;
 }
 
 export function toRouteAnchor(point) {

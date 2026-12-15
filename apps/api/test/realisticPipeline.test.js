@@ -159,7 +159,7 @@ test("realistic pipeline saves reassigned dates, visits, unplaced stops and brie
   const reassign = writeCalls.filter(({ sql }) => /SET trip_day_id = \?/.test(sql));
   assert.deepEqual(reassign.map(({ params }) => params), [[102, 201]]);
 
-  const visits = writeCalls.filter(({ sql }) => /arrival_time = \?/.test(sql));
+  const visits = writeCalls.filter(({ sql }) => /arrival_time = IF\(time_locked = 1, arrival_time, \?\)/.test(sql));
   const visitById = new Map(visits.map(({ params }) => [params.at(-1), params.slice(0, 5)]));
   assert.deepEqual(visitById.get(202), [1, "11:03:00", "11:33:00", 3, 0.18]);
   assert.deepEqual(visitById.get(201), [1, "11:15:00", "11:50:00", 3, 0.09]);
@@ -198,7 +198,7 @@ test("the default pipeline sends the start point and stop to OSRM and persists i
   assert.equal(await optimizeTripRoute(5, 99), true);
   assert.equal(fetchCalls.length, 1);
   assert.match(fetchCalls[0], /\/walking\/126\.98000,37\.55000;126\.98100,37\.55000\?/);
-  const visit = calls.find(({ sql }) => /arrival_time = \?/.test(sql));
+  const visit = calls.find(({ sql }) => /arrival_time = IF\(time_locked = 1, arrival_time, \?\)/.test(sql));
   assert.deepEqual(visit.params.slice(0, 5), [1, "10:07:00", "10:37:00", 7, 0.31]);
   assert.ok(calls.some(({ sql }) => /INSERT INTO travel_time_cache/.test(sql)));
 });
@@ -341,4 +341,31 @@ test("manual reorder falls back to the legacy optimiser except for a changed sto
     if (previous === undefined) delete process.env.TRIPFLOW_OPTIMIZER; else process.env.TRIPFLOW_OPTIMIZER = previous;
   }
   assert.deepEqual(calls[1], [7, "9", { manualOrderByDay: { 1: ["c"] } }]);
+});
+
+test("a time-locked stop keeps its day and its reserved arrival time", async (t) => {
+  const { calls } = setUp(t, {
+    stops: [
+      makeStop(201, DAYS[1], { time_locked: 1, arrival_time: "14:00:00", stay_minutes: 60 }),
+      makeStop(202, DAYS[1]),
+      makeStop(203, DAYS[0]),
+    ],
+  });
+
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  assert.ok(calls.some(({ sql }) => /ts\.time_locked/.test(sql) && /FROM trip_stops ts/.test(sql)));
+  assert.ok(!calls.some(({ sql, params }) => /SET trip_day_id = \?/.test(sql) && params.at(-1) === 201));
+  const update = calls.find(({ sql, params }) => /arrival_time = /.test(sql) && /stop_order = \?/.test(sql) && params.at(-1) === 201);
+  assert.equal(update.params[1], "14:00:00");
+});
+
+test("the legacy optimizer does not overwrite a reserved arrival time", async (t) => {
+  const { calls } = setUp(t, {
+    legacy: true,
+    stops: [makeStop(201, DAYS[1], { time_locked: 1, arrival_time: "14:00:00" }), makeStop(202, DAYS[1])],
+  });
+
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  const update = calls.find(({ sql, params }) => /arrival_time = /.test(sql) && /stop_order = \?/.test(sql) && params.at(-1) === 201);
+  assert.match(update.sql, /arrival_time = IF\(time_locked = 1, arrival_time, \?\)/);
 });

@@ -683,3 +683,35 @@ test("an ordered schedule keeps the requested order but never places a pinned st
   assert.ok(!result.days[0].stops.some(({ id }) => id === "pinned"));
   assert.deepEqual(result.unscheduled, ["pinned"]);
 });
+
+test("a reservation is visited exactly at its time on its day and other stops fill the gaps", () => {
+  const stops = [
+    { id: "a", stayMinutes: 60 },
+    { id: "b", stayMinutes: 60 },
+    { id: "booked", stayMinutes: 90, fixedDay: 2, fixedStartMinute: 780 },
+    { id: "c", stayMinutes: 60 },
+    { id: "d", stayMinutes: 60 },
+  ];
+  const result = scheduleTrip(inputFor(stops, { days: [day(0), day(1)], leg: () => 10 }));
+  assert.deepEqual(result.unscheduled, []);
+  assert.ok(!result.days[0].stops.some(({ id }) => id === "booked"));
+  const booked = result.days[1].stops.find(({ id }) => id === "booked");
+  assert.equal(booked.arrive, 780);
+  // Something is scheduled before the 13:00 reservation instead of waiting from 10:00.
+  assert.ok(result.days[1].stops[0].id !== "booked");
+});
+
+test("a reservation that cannot be reached in time is left out instead of moved", () => {
+  const stops = [
+    { id: "far", stayMinutes: 60, fixedDay: 1, fixedStartMinute: 600 },
+  ];
+  // The day starts at 10:00 at the start point, 30 minutes away: 10:00 cannot be made.
+  const result = scheduleTrip(inputFor(stops, { startPoint: { id: "start" }, leg: () => 30 }));
+  assert.deepEqual(result.unscheduled, ["far"]);
+});
+
+test("a reservation outside the day window is ignored with a note", () => {
+  const result = scheduleTrip(inputFor([{ id: "x", fixedDay: 1, fixedStartMinute: 1300 }]));
+  assert.deepEqual(result.unscheduled, []);
+  assert.ok(result.notes.some((note) => note.kind === "fixed_time_ignored" && note.stopId === "x"));
+});

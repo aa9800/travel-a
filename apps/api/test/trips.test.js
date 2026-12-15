@@ -92,8 +92,9 @@ test("stop creation stores explicit locks and defaults older requests to automat
   await createTripStop(42, "9", { name: "Museum", dayNumber: 1 });
 
   const inserts = calls.filter(({ sql }) => /INSERT INTO trip_stops/.test(sql));
-  assert.ok(inserts.every(({ sql }) => /day_locked\s*\)/.test(sql)));
-  assert.deepEqual(inserts.map(({ params }) => params.at(-1)), [1, 0]);
+  assert.ok(inserts.every(({ sql }) => /day_locked,\s*time_locked\s*\)/.test(sql)));
+  assert.deepEqual(inserts.map(({ params }) => params.at(-2)), [1, 0]);
+  assert.deepEqual(inserts.map(({ params }) => params.at(-1)), [0, 0]);
 });
 
 test("stop updates and detail reads round-trip the day lock", async () => {
@@ -106,7 +107,7 @@ test("stop updates and detail reads round-trip the day lock", async () => {
     if (/WHERE ts.id = \? AND td.trip_id = \?/.test(sql)) {
       return [[{ ...stop, day_locked: /ts\.day_locked/.test(sql) ? dayLocked : undefined }]];
     }
-    if (/UPDATE trip_stops/.test(sql) && /day_locked = \?/.test(sql)) dayLocked = params.at(-2);
+    if (/UPDATE trip_stops/.test(sql) && /day_locked = \?/.test(sql)) dayLocked = params.at(-3);
     if (/FROM trip_stops ts/.test(sql) && /td\.day_number = \?/.test(sql)) {
       return [[{ ...stop, day_locked: /ts\.day_locked/.test(sql) ? dayLocked : undefined }]];
     }
@@ -116,6 +117,43 @@ test("stop updates and detail reads round-trip the day lock", async () => {
     assert.equal(await updateTripStop(42, "9", "300", payload), true);
     const detail = await getTripDetail(42, "9", 1);
     assert.equal(detail.stops[0].dayLocked, expected);
+  }
+});
+
+test("a time lock keeps the reserved time, pins the day, and survives updates that omit it", async () => {
+  const state = { dayLocked: 0, timeLocked: 0, time: "10:00" };
+  const day = { id: 11, day_number: 1, date: "2026-01-01" };
+  const stop = { id: 300, trip_day_id: 11, place_id: 555, day_number: 1, name: "Cafe", stop_order: 1 };
+  const row = (sql) => ({
+    ...stop,
+    arrival_time: `${state.time}:00`,
+    day_locked: /ts\.day_locked/.test(sql) ? state.dayLocked : undefined,
+    time_locked: /ts\.time_locked/.test(sql) ? state.timeLocked : undefined,
+  });
+  installFakeDb((sql, params) => {
+    if (/FROM trips\s+WHERE id = \? AND user_id = \?/.test(sql)) return [[tripRow]];
+    if (/FROM trip_days\s+WHERE trip_id = \?/.test(sql)) return [[day]];
+    if (/WHERE ts.id = \? AND td.trip_id = \?/.test(sql)) return [[row(sql)]];
+    if (/UPDATE trip_stops/.test(sql) && /time_locked = \?/.test(sql)) {
+      state.time = String(params[2]).slice(0, 5);
+      state.dayLocked = params.at(-3);
+      state.timeLocked = params.at(-2);
+    }
+    if (/FROM trip_stops ts/.test(sql) && /td\.day_number = \?/.test(sql)) return [[row(sql)]];
+  });
+
+  for (const [payload, expected] of [
+    [{ timeLocked: 1, time: "13:00" }, { timeLocked: 1, dayLocked: 1, time: "13:00" }],
+    [{ name: "Cafe" }, { timeLocked: 1, dayLocked: 1, time: "13:00" }],
+    [{ timeLocked: 1, dayLocked: 0 }, { timeLocked: 1, dayLocked: 1, time: "13:00" }],
+    [{ timeLocked: 0 }, { timeLocked: 0, dayLocked: 1, time: "13:00" }],
+  ]) {
+    assert.equal(await updateTripStop(42, "9", "300", payload), true);
+    const detail = await getTripDetail(42, "9", 1);
+    assert.deepEqual(
+      { timeLocked: detail.stops[0].timeLocked, dayLocked: detail.stops[0].dayLocked, time: detail.stops[0].time },
+      expected,
+    );
   }
 });
 

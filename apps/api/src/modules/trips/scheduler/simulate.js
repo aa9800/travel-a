@@ -34,7 +34,9 @@ export function simulateDay(model, dayIndex, order, anchor) {
     const intervals = place.intervals === null ? null : place.intervals[day.weekday];
     const canTakeDinnerBreak =
       position > 0 && position === count - 1 && (hasLunch || reached >= lunchWindow.end);
-    const mealWait = findMealWait(
+    // A reservation waits for its time however early the stop is reached; arriving late is closed.
+    const reserved = place.fixedStart !== null;
+    const mealWait = reserved ? null : findMealWait(
       reached,
       place.stay,
       intervals,
@@ -43,8 +45,9 @@ export function simulateDay(model, dayIndex, order, anchor) {
       place.fitsDinner ? prefs.dinnerMinute : null,
       canTakeDinnerBreak,
     );
-    const { start, closed } =
-      mealWait === null
+    const { start, closed } = reserved
+      ? { start: Math.max(reached, place.fixedStart), closed: reached > place.fixedStart }
+      : mealWait === null
         ? earliestVisitStart(intervals, reached, place.stay, MAX_WAIT_FOR_OPENING_MINUTES)
         : { start: mealWait.start, closed: false };
     const wait = start - reached;
@@ -56,7 +59,7 @@ export function simulateDay(model, dayIndex, order, anchor) {
       km: legKm,
       wait,
       isMealWait: mealWait !== null,
-      waitReason: mealWait?.meal ?? "opening",
+      waitReason: reserved ? "reservation" : (mealWait?.meal ?? "opening"),
       closed,
     };
     travelMinutes += legMinutes;

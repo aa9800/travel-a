@@ -122,6 +122,7 @@ export async function loadTripOptimization(connection, userId, tripIdNumber) {
         ts.category_label,
         ts.is_forked,
         ts.day_locked,
+        ts.time_locked,
         p.name,
         p.address,
         p.lat,
@@ -154,8 +155,8 @@ async function updateRouteStop(connection, visit, index) {
       UPDATE trip_stops
       SET
         stop_order = ?,
-        arrival_time = ?,
-        leave_time = ?,
+        arrival_time = IF(time_locked = 1, arrival_time, ?),
+        leave_time = IF(time_locked = 1, leave_time, ?),
         travel_minutes_from_prev = ?,
         distance_km_from_prev = ?,
         congestion_score = ?,

@@ -1,7 +1,7 @@
 import { addDaysToDate, toDateOnly, todayLocal } from "../../lib/dateOnly.js";
 import { getDbPool } from "../../database/mysql.js";
 import { toSafeHttpUrl, toStorableHttpUrl } from "../../lib/safeUrl.js";
-import { mapPositionForIndex, normalizeDayLocked, parseJsonValue } from "./tripRouteInputs.js";
+import { mapPositionForIndex, normalizeDayLocked, normalizeTimeLocked, parseJsonValue } from "./tripRouteInputs.js";
 import { getAnalysisWarnings, getLatestTripAnalysis } from "./tripOptimizationStore.js";
 
 const CATEGORY_LABELS = {
@@ -262,7 +262,8 @@ function mapStop(row) {
     transportType: row.transport_type,
     stopOrder: row.stop_order,
     dayNumber: row.day_number,
-    dayLocked: normalizeDayLocked(row.day_locked),
+    dayLocked: normalizeDayLocked(row.day_locked) || normalizeTimeLocked(row.time_locked),
+    timeLocked: normalizeTimeLocked(row.time_locked),
     distanceKm: Number(row.distance_km_from_prev),
     forked: Boolean(row.is_forked),
     position: {
@@ -670,6 +671,7 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
         ts.map_y,
         ts.is_forked,
         ts.day_locked,
+        ts.time_locked,
         p.address,
         p.lat,
         p.lng,
@@ -1043,9 +1045,10 @@ async function insertTripStop(
         map_x,
         map_y,
         is_forked,
-        day_locked
+        day_locked,
+        time_locked
       )
-      VALUES (?, ?, ?, ?, ?, ADDTIME(?, SEC_TO_TIME(? * 60)), ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ADDTIME(?, SEC_TO_TIME(? * 60)), ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       stopId,
@@ -1065,7 +1068,9 @@ async function insertTripStop(
       position.x,
       position.y,
       Boolean(payload.forked),
-      normalizeDayLocked(payload.dayLocked),
+      // A reserved time also pins the day.
+      normalizeDayLocked(payload.dayLocked) || normalizeTimeLocked(payload.timeLocked),
+      normalizeTimeLocked(payload.timeLocked),
     ],
   );
   return stopId;
@@ -1183,6 +1188,7 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
           ts.stay_minutes,
           ts.is_forked,
           ts.day_locked,
+          ts.time_locked,
           p.name,
           p.address,
           p.lat,
@@ -1268,6 +1274,7 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         ? Number(stop.lng ?? 0)
         : normalizeDecimal(payload.lng, { min: -180, max: 180, precision: 7 });
     const time = normalizeTime(payload.time ?? String(stop.arrival_time).slice(0, 5), "10:00");
+    const timeLocked = normalizeTimeLocked(payload.timeLocked === undefined ? stop.time_locked : payload.timeLocked);
     const stayMinutes = normalizeInteger(payload.stayMinutes ?? stop.stay_minutes, {
       min: 0,
       max: 1440,
@@ -1398,7 +1405,8 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
           category_key = ?,
           stay_minutes = ?,
           is_forked = ?,
-          day_locked = ?
+          day_locked = ?,
+          time_locked = ?
         WHERE id = ?
       `,
       [
@@ -1415,8 +1423,10 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         categoryKey,
         stayMinutes,
         Boolean(payload.forked ?? stop.is_forked),
-        // An omitted dayLocked keeps the stored pin; only an explicit value changes it.
-        normalizeDayLocked(payload.dayLocked === undefined ? stop.day_locked : payload.dayLocked),
+        // An omitted dayLocked/timeLocked keeps the stored pin; only an explicit value changes it.
+        // A reserved time also pins the day.
+        normalizeDayLocked(payload.dayLocked === undefined ? stop.day_locked : payload.dayLocked) || timeLocked,
+        timeLocked,
         stopIdNumber,
       ],
     );

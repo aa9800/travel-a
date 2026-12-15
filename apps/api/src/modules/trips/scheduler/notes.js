@@ -49,7 +49,7 @@ export function buildNotes(model, dayResults, unscheduled) {
     for (const visit of sim.visits) {
       const place = places[visit.placeIndex];
       if (visit.wait >= MIN_WAIT_NOTE_MINUTES) {
-        const label = visit.waitReason === "opening" ? "개점" : "식사 시간";
+        const label = { opening: "개점", reservation: "예약 시간" }[visit.waitReason] ?? "식사 시간";
         const time = formatMinute(visit.arrive);
         const minutes = Math.round(visit.wait);
         notes.push({
@@ -129,6 +129,13 @@ export function buildNotes(model, dayResults, unscheduled) {
   }
 
   for (const place of places) {
+    if (place.fixedStartInvalid) {
+      notes.push({
+        kind: "fixed_time_ignored",
+        stopId: place.id,
+        message: `${place.name}의 예약 시간이 그날 일정 범위 밖이거나 고정 일차가 없어 시간 고정을 적용하지 않음`,
+      });
+    }
     if (place.fixedDayInvalid) {
       notes.push({
         kind: "fixed_day_ignored",
