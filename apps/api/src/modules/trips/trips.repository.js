@@ -1182,6 +1182,7 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
           ts.category_key,
           ts.stay_minutes,
           ts.is_forked,
+          ts.day_locked,
           p.name,
           p.address,
           p.lat,
@@ -1414,7 +1415,8 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         categoryKey,
         stayMinutes,
         Boolean(payload.forked ?? stop.is_forked),
-        normalizeDayLocked(payload.dayLocked),
+        // An omitted dayLocked keeps the stored pin; only an explicit value changes it.
+        normalizeDayLocked(payload.dayLocked === undefined ? stop.day_locked : payload.dayLocked),
         stopIdNumber,
       ],
     );

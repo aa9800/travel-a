@@ -103,14 +103,16 @@ test("stop updates and detail reads round-trip the day lock", async () => {
   installFakeDb((sql, params) => {
     if (/FROM trips\s+WHERE id = \? AND user_id = \?/.test(sql)) return [[tripRow]];
     if (/FROM trip_days\s+WHERE trip_id = \?/.test(sql)) return [[day]];
-    if (/WHERE ts.id = \? AND td.trip_id = \?/.test(sql)) return [[stop]];
+    if (/WHERE ts.id = \? AND td.trip_id = \?/.test(sql)) {
+      return [[{ ...stop, day_locked: /ts\.day_locked/.test(sql) ? dayLocked : undefined }]];
+    }
     if (/UPDATE trip_stops/.test(sql) && /day_locked = \?/.test(sql)) dayLocked = params.at(-2);
     if (/FROM trip_stops ts/.test(sql) && /td\.day_number = \?/.test(sql)) {
       return [[{ ...stop, day_locked: /ts\.day_locked/.test(sql) ? dayLocked : undefined }]];
     }
   });
 
-  for (const [payload, expected] of [[{ dayLocked: 1 }, 1], [{ dayLocked: 0 }, 0], [{ dayLocked: 1 }, 1], [{}, 0]]) {
+  for (const [payload, expected] of [[{ dayLocked: 1 }, 1], [{ dayLocked: 0 }, 0], [{ dayLocked: 1 }, 1], [{}, 1], [{ name: "Cafe" }, 1], [{ dayLocked: 0 }, 0], [{}, 0]]) {
     assert.equal(await updateTripStop(42, "9", "300", payload), true);
     const detail = await getTripDetail(42, "9", 1);
     assert.equal(detail.stops[0].dayLocked, expected);
