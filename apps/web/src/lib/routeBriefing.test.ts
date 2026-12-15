@@ -143,3 +143,16 @@ test("narrows the trip-wide unscheduled list to the selected day's stops", () =>
     undefined,
   );
 });
+
+test("builds a reservation wait line instead of reading a missing meal key", () => {
+  const note = {
+    kind: "briefing" as const, day: 2, message: "기존 설명", noteKind: "wait" as const,
+    details: { placeName: "Bistro", reason: "reservation" as const, time: "13:00", minutes: 45 },
+  };
+  assert.deepEqual(buildServerBriefingLines([note], null, "en"), [
+    { key: "planner.briefing.waitReservation", params: { name: "Bistro", time: "13:00", duration: "45 min" } },
+  ]);
+  assert.deepEqual(buildServerBriefingLines([note], null, "ko"), [
+    { key: "planner.briefing.waitReservation", params: { name: "Bistro", time: "13:00", duration: "45분" } },
+  ]);
+});

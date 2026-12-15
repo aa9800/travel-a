@@ -1,13 +1,14 @@
 import { useLanguage, useT } from "@/i18n/LanguageProvider";
 import type { CSSProperties, ReactNode } from "react";
-import { Clock3, Info, Navigation, PencilLine, Trash2 } from "lucide-react";
+import { Clock3, Info, Lock, Navigation, PencilLine, Trash2 } from "lucide-react";
 import type { PlannerStop } from "@travel/shared";
 import type { DayAccent } from "@/lib/dayAccent";
 import { formatDuration } from "@/lib/duration";
 import type { TimelineFreeTime } from "@/lib/plannerTimeline";
+import { getReservationTime, type StopTimeLock } from "@/lib/stopTimeLock";
 
 type TimelineStopCardProps = {
-  stop: PlannerStop;
+  stop: PlannerStop & StopTimeLock;
   index: number | string;
   last: boolean;
   moveModeLabel?: string | null;
@@ -58,7 +59,8 @@ export function TimelineStopCard({
   const t = useT();
   const [lang] = useLanguage();
   const stay = t("planner.stop.stay", { duration: formatDuration(stop.stayMinutes, lang) });
-  const hasMetadata = Boolean(stop.address || stop.distanceKm || stop.forked || dayLocked || parkingHint);
+  const reservation = getReservationTime(stop);
+  const hasMetadata = Boolean(stop.address || stop.distanceKm || stop.forked || dayLocked || reservation || parkingHint);
   const editLabel = t("setup.editStopLabel", { name: stop.name });
   const deleteLabel = t("setup.deleteStopLabel", { name: stop.name });
   const detailLabel = t("planner.stop.detailLabel", { name: stop.name });
@@ -114,6 +116,12 @@ export function TimelineStopCard({
             {stop.distanceKm ? <span>{t("planner.stop.distance", { km: stop.distanceKm.toFixed(1) })}</span> : null}
             {stop.forked ? <span className="status-chip">{t("planner.stop.forked")}</span> : null}
             {dayLocked ? <span className="status-chip">{t("planner.stop.dayLocked")}</span> : null}
+            {reservation ? (
+              <span className="status-chip status-chip--reservation">
+                <Lock size={12} aria-hidden="true" />
+                {t("planner.stop.timeLocked", { time: reservation })}
+              </span>
+            ) : null}
             {parkingHint ? <span className="status-chip">{parkingHint}</span> : null}
           </div>
         ) : null}

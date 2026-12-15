@@ -13,7 +13,8 @@ function getMealWait(
   notes: readonly PlannerBriefingNote[],
 ): TimelineFreeTime["meal"] {
   if (wait?.details) {
-    return wait.details.reason === "opening" ? undefined : wait.details.reason;
+    const { reason } = wait.details;
+    return reason === "opening" || reason === "reservation" ? undefined : reason;
   }
   // Older analyses stored the wait reason and meal label only in the Korean messages.
   if (!wait || !/ 식사 시간\(\d{2}:\d{2}\)까지 \d+분 대기$/.test(wait.message)) return;

@@ -2,9 +2,10 @@ import { useId } from "react";
 import type { PlannerStop } from "@travel/shared";
 import { useT } from "@/i18n/LanguageProvider";
 import { getStopDisplayDay, isStopDayFixed } from "@/lib/stopDaySelection";
+import type { StopTimeLock } from "@/lib/stopTimeLock";
 
 type StopDayChipsProps = {
-  stop: Pick<PlannerStop, "categoryKey" | "dayNumber" | "dayLocked">;
+  stop: Pick<PlannerStop, "categoryKey" | "dayNumber" | "dayLocked"> & StopTimeLock;
   days: number[];
   compact?: boolean;
   onChange: (day: number | null) => void;

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PlaceDetailSheet } from "@/components/places/PlaceDetailSheet";
 import { JourneyAnchorCard } from "@/components/planner/JourneyAnchorCard";
 import { StopDayChips } from "@/components/planner/StopDayChips";
+import { StopTimeLockControl } from "@/components/planner/StopTimeLockControl";
 import { TimelineStopCard } from "@/components/planner/TimelineStopCard";
 import type { PlaceDetail } from "@/lib/placesApi";
 import {
@@ -24,6 +25,7 @@ import { getSetupDayGroups, getStopOrderInDay, isSetupDayOpen } from "@/lib/setu
 import { buildSetupTripPayload, createSetupTripForm, type TripFormState } from "@/lib/setupTripForm";
 import { getMapProvider, getTravelRegionLabel, travelRegionOptions } from "@/lib/travelRegion";
 import { getStopDisplayDay, selectStopDay, toStopDayPayload } from "@/lib/stopDaySelection";
+import { selectStopDayKeepingTime, selectStopTimeLock, toStopTimePayload, type StopTimeLock } from "@/lib/stopTimeLock";
 import {
   createTrip,
   fetchTripDetail,
@@ -43,6 +45,7 @@ type StopFormState = {
   forked: boolean;
   dayNumber?: number;
   dayLocked?: PlannerStop["dayLocked"];
+  timeLocked?: StopTimeLock["timeLocked"];
   address: string;
   lat: number | null;
   lng: number | null;
@@ -54,7 +57,7 @@ type StopFormState = {
   openingHours: string[];
 };
 
-type SetupPlannerStop = PlannerStop & {
+type SetupPlannerStop = PlannerStop & StopTimeLock & {
   visitTimeMode?: "auto" | "manual";
   travelPending?: boolean;
 };
@@ -223,6 +226,7 @@ function mapStopPreview(
     stopOrder,
     dayNumber: form.dayNumber,
     dayLocked: form.dayLocked,
+    timeLocked: form.timeLocked,
     distanceKm: 0,
     forked: form.forked,
     visitTimeMode: form.visitTimeMode,
@@ -235,12 +239,13 @@ function mapFormFromStop(stop: SetupPlannerStop): StopFormState {
     placeId: stop.placeId ?? "",
     name: stop.name,
     categoryKey: stop.categoryKey,
-    visitTimeMode: stop.visitTimeMode ?? "auto",
+    visitTimeMode: stop.visitTimeMode ?? (stop.timeLocked === 1 ? "manual" : "auto"),
     time: stop.time && stop.time !== "자동 배정" ? stop.time : "10:00",
     stayMinutes: stop.stayMinutes,
     forked: Boolean(stop.forked),
     dayNumber: stop.dayNumber,
     dayLocked: stop.dayLocked,
+    timeLocked: stop.timeLocked,
     address: stop.address ?? "",
     lat: stop.lat ?? null,
     lng: stop.lng ?? null,
@@ -346,7 +351,7 @@ export function SetupPage() {
         setTripForm(createSetupTripForm(
           translate("setup.defaultTitle"), firstDay.tripConfig, allStops[0]?.transportType,
         ));
-        setPlannedStops(allStops.map((stop) => ({ ...stop, visitTimeMode: "auto" })));
+        setPlannedStops(allStops.map((stop) => ({ ...stop, visitTimeMode: stop.timeLocked === 1 ? "manual" : "auto" })));
         setSavedSegments(allDetails.flatMap(({ routeSegments }) => routeSegments));
         setUnscheduledIds(firstDay.unscheduled?.stopIds ?? []);
         setLoadedTripId(editingTripId);
@@ -663,11 +668,32 @@ export function SetupPage() {
   }
 
   function handleStopDayChange(stop: SetupPlannerStop, day: number | null) {
-    const selection = selectStopDay(day);
+    const selection = selectStopDayKeepingTime(day);
     setPlannedStops((current) => current.map((item) => item.id === stop.id ? { ...item, ...selection } : item));
     setDayExpanded(getStopDisplayDay({ ...stop, ...selection }, tripForm.days), true);
     if (editingStopId === stop.id) {
       setStopForm((current) => ({ ...current, ...selection }));
+    }
+    setOptimizeError("");
+  }
+
+  function handleStopTimeLockChange(stop: SetupPlannerStop, locked: boolean) {
+    const change = {
+      ...selectStopTimeLock(stop, locked),
+      visitTimeMode: locked ? "manual" as const : "auto" as const,
+    };
+    setPlannedStops((current) => current.map((item) => item.id === stop.id ? { ...item, ...change } : item));
+    if (change.dayNumber !== undefined) setDayExpanded(getStopDisplayDay({ ...stop, ...change }, tripForm.days), true);
+    if (editingStopId === stop.id) {
+      setStopForm((current) => ({ ...current, ...change }));
+    }
+    setOptimizeError("");
+  }
+
+  function handleStopTimeChange(stop: SetupPlannerStop, time: string) {
+    setPlannedStops((current) => current.map((item) => item.id === stop.id ? { ...item, time } : item));
+    if (editingStopId === stop.id) {
+      setStopForm((current) => ({ ...current, time }));
     }
     setOptimizeError("");
   }
@@ -704,6 +730,7 @@ export function SetupPage() {
         stops: sortedStops.map((stop, index) => ({
           id: stop.id,
           ...toStopDayPayload(stop, tripForm.days),
+          ...toStopTimePayload(stop),
           name: stop.name,
           categoryKey: stop.categoryKey,
           time: stop.visitTimeMode === "manual" ? stop.time : "10:00",
@@ -1072,7 +1099,7 @@ export function SetupPage() {
                 <StopDayChips
                   stop={stopForm}
                   days={dayNumbers}
-                  onChange={(day) => setStopForm((current) => ({ ...current, ...selectStopDay(day) }))}
+                  onChange={(day) => setStopForm((current) => ({ ...current, ...selectStopDayKeepingTime(day) }))}
                 />
               </div>
 
@@ -1087,7 +1114,7 @@ export function SetupPage() {
                         ? "visit-time-mode__button is-active"
                         : "visit-time-mode__button"
                     }
-                    onClick={() => setStopForm((current) => ({ ...current, visitTimeMode: "auto" }))}
+                    onClick={() => setStopForm((current) => ({ ...current, visitTimeMode: "auto", timeLocked: 0 }))}
                   >
                     {t("setup.auto")}
                   </button>
@@ -1192,6 +1219,11 @@ export function SetupPage() {
                             onDelete={handleDeleteStop}
                           >
                             <StopDayChips stop={stop} days={dayNumbers} compact onChange={(day) => handleStopDayChange(stop, day)} />
+                            <StopTimeLockControl
+                              stop={stop}
+                              onLockChange={(locked) => handleStopTimeLockChange(stop, locked)}
+                              onTimeChange={(time) => handleStopTimeChange(stop, time)}
+                            />
                           </TimelineStopCard>
                         ))}
                       </div>
