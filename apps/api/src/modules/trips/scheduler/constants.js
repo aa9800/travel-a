@@ -1,7 +1,7 @@
 // Objective weights and scheduling defaults. Lower total cost is better.
 // Units: per minute, per km or per occurrence as named.
 
-// Travel and the meal weights below were doubled together (2026-12-15): meals keep their trade-off
+// Travel and the meal weights (meal fit, spacing and meal breaks) were doubled together (2026-12-15): meals keep their trade-off
 // against travel, while waiting, overtime and day balance weigh less against travel. On dev seed
 // 7100 travel went from 1.058x to 1.021x the old optimizer (median; p90 1.375x -> 1.289x).
 export const W_TRAVEL_PER_MINUTE = 2;
@@ -30,10 +30,10 @@ export const W_OVERTIME_EXCESS_PER_MINUTE = 30;
 // Waiting for a nearby place costs less than spending that time in transit.
 export const W_WAIT_PER_MINUTE = 0.2;
 // A meal break between visits can be spent at leisure once the day is under way.
-export const W_MEAL_BREAK_PER_MINUTE = 0.075;
+export const W_MEAL_BREAK_PER_MINUTE = 0.15;
 // Prefer a meal reached within the usual wait cap. A longer free period still
 // makes sense on a sparse day, so charge a fixed cost for going beyond the cap.
-export const W_EXTENDED_MEAL_BREAK = 18;
+export const W_EXTENDED_MEAL_BREAK = 36;
 // A long wait at the first stop costs more than other waits.
 export const W_FIRST_WAIT_EXCESS_PER_MINUTE = 0.75;
 // A daytime bar visit can justify a short detour to reach it after 17:00.
