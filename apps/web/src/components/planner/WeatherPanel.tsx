@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useT, useLocale } from "@/i18n/LanguageProvider";
 import { ChevronDown, CloudSun, MapPin, Umbrella, Wind } from "lucide-react";
 import type { TripWeather } from "@/lib/weatherApi";
@@ -28,7 +29,10 @@ function formatWeatherDate(dateValue: string | undefined, locale: string) {
 export function WeatherPanel({ weather, loading, error, outOfRange, locationName }: WeatherPanelProps) {
   const t = useT();
   const locale = useLocale();
-  const [expanded, setExpanded] = useState(false);
+  // Collapsed by default on mobile, expanded on desktop, until the user toggles it.
+  const isMobile = useMediaQuery("(max-width: 840px)");
+  const [override, setOverride] = useState<boolean | null>(null);
+  const expanded = override ?? !isMobile;
   const contentId = useId();
   const summary = loading ? t("common.loading")
     : error ? t("weather.error")
@@ -43,23 +47,13 @@ export function WeatherPanel({ weather, loading, error, outOfRange, locationName
         className="weather-panel__toggle"
         aria-expanded={expanded}
         aria-controls={contentId}
-        onClick={() => setExpanded((current) => !current)}
+        onClick={() => setOverride(!expanded)}
       >
         <CloudSun size={18} aria-hidden="true" />
         <strong>{t("weather.shortTitle")}</strong>
         <span className="weather-panel__summary">{summary}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
-      <div className="weather-panel__header">
-        <div className="weather-panel__icon">
-          <CloudSun size={24} />
-        </div>
-        <div>
-          <p className="eyebrow">{t("weather.eyebrow")}</p>
-          <h2>{t("weather.title")}</h2>
-        </div>
-      </div>
-
       <div id={contentId} className="weather-panel__content">
         {loading ? (
           <article className="weather-card">
