@@ -20,7 +20,7 @@ import {
   placeCategoryLabels,
 } from "@/lib/placeCategories";
 import { buildTimelineLegs } from "@/lib/plannerTimeline";
-import { getSetupDayGroups, isSetupDayOpen } from "@/lib/setupStopGroups";
+import { getSetupDayGroups, getStopOrderInDay, isSetupDayOpen } from "@/lib/setupStopGroups";
 import { buildSetupTripPayload, createSetupTripForm, type TripFormState } from "@/lib/setupTripForm";
 import { getMapProvider, getTravelRegionLabel, travelRegionOptions } from "@/lib/travelRegion";
 import { getStopDisplayDay, selectStopDay, toStopDayPayload } from "@/lib/stopDaySelection";
@@ -56,6 +56,7 @@ type StopFormState = {
 
 type SetupPlannerStop = PlannerStop & {
   visitTimeMode?: "auto" | "manual";
+  travelPending?: boolean;
 };
 
 type JourneyPointField = "start";
@@ -190,6 +191,7 @@ function mapStopPreview(
   form: StopFormState,
   transportType: string,
   index: number,
+  stopOrder: number,
   id = createTempId(),
 ): SetupPlannerStop {
   const position = MAP_POSITIONS[index] ?? {
@@ -216,8 +218,9 @@ function mapStopPreview(
     congestion: 0,
     stayMinutes: form.stayMinutes,
     travelMinutes: 0,
+    travelPending: true,
     transportType,
-    stopOrder: index + 1,
+    stopOrder,
     dayNumber: form.dayNumber,
     dayLocked: form.dayLocked,
     distanceKm: 0,
@@ -391,21 +394,24 @@ export function SetupPage() {
         return current;
       }
 
+      const form = {
+        ...createDefaultStopForm(),
+        placeId: communityPlaceId,
+        name: communityPlaceName.trim(),
+        address: communityPlaceAddress,
+        categoryKey: normalizeCategoryKeyForCommunity(communityPlaceCategoryKey),
+        ...selectStopDay(requestedDayNumber),
+        lat: communityPlaceLat ? Number(communityPlaceLat) : null,
+        lng: communityPlaceLng ? Number(communityPlaceLng) : null,
+      };
+
       return [
         ...current,
         mapStopPreview(
-          {
-            ...createDefaultStopForm(),
-            placeId: communityPlaceId,
-            name: communityPlaceName.trim(),
-            address: communityPlaceAddress,
-            categoryKey: normalizeCategoryKeyForCommunity(communityPlaceCategoryKey),
-            ...selectStopDay(requestedDayNumber),
-            lat: communityPlaceLat ? Number(communityPlaceLat) : null,
-            lng: communityPlaceLng ? Number(communityPlaceLng) : null,
-          },
+          form,
           tripForm.transportType,
           current.length,
+          getStopOrderInDay(current, form, tripForm.days),
           injectedId,
         ),
       ];
@@ -549,7 +555,13 @@ export function SetupPage() {
       setPlannedStops((current) =>
         current.map((stop, index) =>
           stop.id === editingStopId
-            ? mapStopPreview(stopForm, tripForm.transportType, index, editingStopId)
+            ? mapStopPreview(
+                stopForm,
+                tripForm.transportType,
+                index,
+                getStopOrderInDay(current, stopForm, tripForm.days, editingStopId),
+                editingStopId,
+              )
             : stop,
         ),
       );
@@ -557,7 +569,12 @@ export function SetupPage() {
     } else {
       setPlannedStops((current) => [
         ...current,
-        mapStopPreview(stopForm, tripForm.transportType, current.length),
+        mapStopPreview(
+          stopForm,
+          tripForm.transportType,
+          current.length,
+          getStopOrderInDay(current, stopForm, tripForm.days),
+        ),
       ]);
     }
 
@@ -1064,6 +1081,7 @@ export function SetupPage() {
                 <div className="visit-time-mode">
                   <button
                     type="button"
+                    aria-pressed={stopForm.visitTimeMode === "auto"}
                     className={
                       stopForm.visitTimeMode === "auto"
                         ? "visit-time-mode__button is-active"
@@ -1075,6 +1093,7 @@ export function SetupPage() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={stopForm.visitTimeMode === "manual"}
                     className={
                       stopForm.visitTimeMode === "manual"
                         ? "visit-time-mode__button is-active"

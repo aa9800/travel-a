@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PlannerStop } from "@travel/shared";
 import type { PlannerRouteSegment } from "@/lib/tripsApi";
-import { buildRouteBriefing, buildServerBriefingLines } from "./routeBriefing.ts";
+import { buildRouteBriefing, buildServerBriefingLines, narrowUnscheduledToStops } from "./routeBriefing.ts";
 
 const stop = (id: string, travelMinutes: number, distanceKm: number) =>
   ({ id, name: id, travelMinutes, distanceKm }) as PlannerStop;
@@ -109,4 +109,37 @@ test("builds overtime and walking-cap lines, suggesting transit only when asked"
     { key: "planner.briefing.walkOverTransit", params: { km: "9.2", cap: "8.0" } },
     { key: "planner.briefing.walkOver", params: { km: "6.0", cap: "5.0" } },
   ]);
+});
+
+test("counts only placed stops and falls back to their legs", () => {
+  const briefing = buildRouteBriefing({
+    stops: [stop("A", 10, 2), stop("late", 99, 9), stop("B", 30, 5)],
+    routeSegments: [],
+    startPoint: null,
+    carriedOver: false,
+    unscheduledIds: ["late"],
+  });
+
+  assert.equal(briefing.stopCount, 2);
+  assert.deepEqual(briefing.travel, { distanceKm: 7, minutes: 40 });
+});
+
+test("narrows the trip-wide unscheduled list to the selected day's stops", () => {
+  const unscheduled = {
+    kind: "unscheduled" as const,
+    stopIds: ["1", "2", "3"],
+    stopNames: ["One", "Two", "Three"],
+    message: "m",
+  };
+  const day = [stop("1", 0, 0), stop("5", 0, 0), stop("3", 0, 0)];
+
+  assert.deepEqual(narrowUnscheduledToStops(unscheduled, day), {
+    ...unscheduled, stopIds: ["1", "3"], stopNames: ["One", "Three"],
+  });
+  assert.equal(narrowUnscheduledToStops(unscheduled, [stop("9", 0, 0)]), null);
+  assert.equal(narrowUnscheduledToStops(null, day), null);
+  assert.deepEqual(
+    narrowUnscheduledToStops({ ...unscheduled, stopNames: undefined }, day)?.stopNames,
+    undefined,
+  );
 });
