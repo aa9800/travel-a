@@ -96,19 +96,22 @@ test("a user copy without its own profile uses the public place with the same pr
         const ids = params[0].map(String);
         return [[{ place_id: 22001, weekday: 0, open_minute: 600, close_minute: 1080 }].filter((row) => ids.includes(String(row.place_id)))];
       }
-      if (/source_type <> 'user'/.test(sql)) {
+      if (/p\.source_type IN \(\?\)/.test(sql)) {
+        assert.deepEqual(params[0], ["seed", "ai-lab"]);
+        assert.match(sql, /ORDER BY pp\.hours_known DESC, p\.id/);
         return [[{ id: 22001, provider: "kakao", provider_place_id: "k1", category_key: "restaurant", cuisine: "korean", meal_fit: "lunch", typical_stay_minutes: 60, hours_known: 1 }]];
       }
       if (/FROM places p/.test(sql)) {
         return [[
-          { id: 9001, provider: "kakao", provider_place_id: "k1", category_key: "restaurant", profile_place_id: null, cuisine: null, meal_fit: null, typical_stay_minutes: null, hours_known: null },
-          { id: 9002, provider: "kakao", provider_place_id: "k2", category_key: "cafe", profile_place_id: null, cuisine: null, meal_fit: null, typical_stay_minutes: null, hours_known: null },
+          { id: 9001, source_type: "user", provider: "kakao", provider_place_id: "k1", category_key: "restaurant", profile_place_id: null, cuisine: null, meal_fit: null, typical_stay_minutes: null, hours_known: null },
+          { id: 9002, source_type: "user", provider: "kakao", provider_place_id: "k2", category_key: "cafe", profile_place_id: null, cuisine: null, meal_fit: null, typical_stay_minutes: null, hours_known: null },
+          { id: 9003, source_type: "user", provider: "kakao", provider_place_id: "k1", category_key: "restaurant", profile_place_id: 9003, cuisine: null, meal_fit: null, typical_stay_minutes: null, hours_known: 0 },
         ]];
       }
       throw new Error(`unexpected query: ${sql}`);
     },
   };
-  const profiles = await loadPlaceProfiles(connection, [9001, 9002]);
+  const profiles = await loadPlaceProfiles(connection, [9001, 9002, 9003]);
   assert.deepEqual(profiles.get("9001"), {
     placeId: "9001",
     categoryKey: "restaurant",
@@ -118,6 +121,9 @@ test("a user copy without its own profile uses the public place with the same pr
     hoursKnown: true,
     openingHours: [{ weekday: 0, open: 600, close: 1080 }],
   });
+  // A user copy that already has its own (empty) profile still follows the public place.
+  assert.equal(profiles.get("9003").hoursKnown, true);
+  assert.deepEqual(profiles.get("9003").openingHours, [{ weekday: 0, open: 600, close: 1080 }]);
   assert.equal(profiles.get("9002").hoursKnown, false);
   assert.deepEqual(profiles.get("9002").mealFit, []);
 });

@@ -1,5 +1,6 @@
 // Place profiles for the itinerary scheduler (contract 2026-12-11, section 1). Tables come from
 // migration 016 and are filled by tools/places/build-profiles.mjs.
+import { PUBLIC_PLACE_SOURCE_TYPES } from "./places.access.js";
 
 const MEAL_FITS = ["breakfast", "brunch", "lunch", "dinner", "bar", "dessert"];
 
@@ -30,7 +31,7 @@ function providerKey(row) {
   return row.provider && row.provider_place_id ? `${row.provider}:${row.provider_place_id}` : null;
 }
 
-// Public (non-user) places with a profile, keyed by provider id; the lowest id wins.
+// Public places with a profile, keyed by provider id; one with known hours wins, then the lowest id.
 async function loadPublicProfileSources(connection, rows) {
   const keys = [...new Set(rows.map(providerKey).filter(Boolean))];
   const sources = new Map();
@@ -49,10 +50,10 @@ async function loadPublicProfileSources(connection, rows) {
         pp.hours_known
       FROM places p
       INNER JOIN place_profiles pp ON pp.place_id = p.id
-      WHERE p.source_type <> 'user' AND (p.provider, p.provider_place_id) IN (?)
-      ORDER BY p.id
+      WHERE p.source_type IN (?) AND (p.provider, p.provider_place_id) IN (?)
+      ORDER BY pp.hours_known DESC, p.id
     `,
-    [pairs],
+    [[...PUBLIC_PLACE_SOURCE_TYPES], pairs],
   );
   for (const row of sourceRows) {
     const key = providerKey(row);
@@ -75,6 +76,7 @@ export async function loadPlaceProfiles(connection, placeIds) {
     `
       SELECT
         p.id,
+        p.source_type,
         p.provider,
         p.provider_place_id,
         p.category_key,
@@ -90,14 +92,15 @@ export async function loadPlaceProfiles(connection, placeIds) {
     [ids],
   );
 
-  // Saving a searched place into a trip creates a user copy with a new id. A copy without its own
-  // profile uses the profile (and hours) of the public place with the same provider id.
-  const sources = await loadPublicProfileSources(connection, rows.filter((row) => !row.profile_place_id));
+  // Saving a searched place into a trip creates a user copy with a new id. A user copy uses the
+  // profile (and hours) of the public place with the same provider id when there is one.
+  const sources = await loadPublicProfileSources(connection, rows.filter((row) => row.source_type === "user"));
   // placeId -> id whose opening hours apply
   const hoursFrom = new Map();
 
   for (const row of rows) {
-    const source = row.profile_place_id ? row : (sources.get(providerKey(row)) ?? row);
+    // A user copy follows its public place even if a profile was built for the copy itself.
+    const source = (row.source_type === "user" ? sources.get(providerKey(row)) : null) ?? row;
     const profile = {
       placeId: String(row.id),
       categoryKey: source.category_key ?? row.category_key,
