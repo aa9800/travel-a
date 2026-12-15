@@ -106,6 +106,12 @@ If port 3306 is already taken by a local MySQL, start with `MYSQL_PORT=3307 dock
 
 The demo database lives in the `mysql-data` Docker volume, and Redis state lives in `redis-data`. **Warning:** `docker compose down -v` deletes both `mysql-data` and `redis-data` (all accounts, trips, sessions, and daily cap counts). To wipe and reset everything: `docker compose down -v && docker compose up -d --wait` (prepend `MYSQL_PORT=3307` to `docker compose up` if using port 3307).
 
+Schema migrations in `apps/api/src/database/sql/` run automatically only on an empty `mysql-data` volume. After pulling a version that adds a migration (for example `019_trip_stop_time_lock.sql`), apply the new files to an existing volume before starting the API; each file checks for its own changes and can be run more than once:
+
+```bash
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"' < apps/api/src/database/sql/019_trip_stop_time_lock.sql
+```
+
 Create an admin account (the seed contains no loginable accounts; prepend `MYSQL_PORT=3307` if you changed the MySQL port):
 
 ```bash
