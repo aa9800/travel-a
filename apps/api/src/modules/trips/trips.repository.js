@@ -1,7 +1,7 @@
 import { addDaysToDate, toDateOnly, todayLocal } from "../../lib/dateOnly.js";
 import { getDbPool } from "../../database/mysql.js";
 import { toSafeHttpUrl, toStorableHttpUrl } from "../../lib/safeUrl.js";
-import { mapPositionForIndex, normalizeDayLocked, normalizeTimeLocked, parseJsonValue } from "./tripRouteInputs.js";
+import { mapPositionForIndex, normalizeDayLocked, normalizeTimeLocked, parseJsonValue, resolveStopLocks } from "./tripRouteInputs.js";
 import { getAnalysisWarnings, getLatestTripAnalysis } from "./tripOptimizationStore.js";
 
 const CATEGORY_LABELS = {
@@ -574,7 +574,9 @@ async function removeTripStops(connection, tripId) {
       SELECT ts.id AS stopId, p.id, p.name, ts.category_key AS categoryKey,
         p.address, p.lat, p.lng, p.provider, p.provider_place_id AS providerPlaceId,
         p.phone, p.website_url AS websiteUrl, p.provider_url AS providerUrl,
-        p.opening_hours_json AS openingHours
+        p.opening_hours_json AS openingHours,
+        td.day_number AS dayNumber, ts.day_locked AS dayLocked, ts.time_locked AS timeLocked,
+        ts.arrival_time AS arrivalTime
       FROM trip_stops ts
       INNER JOIN trip_days td ON td.id = ts.trip_day_id
       INNER JOIN places p ON p.id = ts.place_id
@@ -597,9 +599,10 @@ async function insertTripStops(connection, dayIds, destination, stops, previousP
   const previousPlacesByStopId = new Map(previousPlaces.map((place) => [String(place.stopId), place]));
   const counts = Array(dayIds.length).fill(0);
   for (const stop of stops) {
-    const dayIndex = normalizeInteger(stop.dayNumber, { min: 1, max: dayIds.length }) - 1;
-    const stopOrder = ++counts[dayIndex];
     const previousPlace = previousPlacesByStopId.get(String(stop.id));
+    // A stop sent without a day keeps the day it was saved on.
+    const dayIndex = normalizeInteger(stop.dayNumber ?? previousPlace?.dayNumber, { min: 1, max: dayIds.length }) - 1;
+    const stopOrder = ++counts[dayIndex];
     await insertTripStop(
       connection, dayIds[dayIndex], destination, stopOrder, stop, mapPositionForIndex(stopOrder - 1),
       previousPlace,
@@ -976,7 +979,8 @@ async function insertTripStop(
   const placeId = matchesPreviousPlace ? previousPlace.id : createId();
   const stopId = createId();
   const categoryLabel = CATEGORY_LABELS[categoryKey];
-  const time = normalizeTime(payload.time, "10:00");
+  const time = normalizeTime(payload.time ?? previousPlace?.arrivalTime?.toString().slice(0, 5), "10:00");
+  const locks = resolveStopLocks(payload, previousPlace);
   const stayMinutes = normalizeInteger(payload.stayMinutes, { min: 0, max: 1440 });
   const travelMinutes = normalizeInteger(payload.travelMinutes, { min: 0, max: 720 });
   const congestion = 0;
@@ -1068,9 +1072,8 @@ async function insertTripStop(
       position.x,
       position.y,
       Boolean(payload.forked),
-      // A reserved time also pins the day.
-      normalizeDayLocked(payload.dayLocked) || normalizeTimeLocked(payload.timeLocked),
-      normalizeTimeLocked(payload.timeLocked),
+      locks.dayLocked,
+      locks.timeLocked,
     ],
   );
   return stopId;
@@ -1274,7 +1277,7 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         ? Number(stop.lng ?? 0)
         : normalizeDecimal(payload.lng, { min: -180, max: 180, precision: 7 });
     const time = normalizeTime(payload.time ?? String(stop.arrival_time).slice(0, 5), "10:00");
-    const timeLocked = normalizeTimeLocked(payload.timeLocked === undefined ? stop.time_locked : payload.timeLocked);
+    const locks = resolveStopLocks(payload, { dayLocked: stop.day_locked, timeLocked: stop.time_locked });
     const stayMinutes = normalizeInteger(payload.stayMinutes ?? stop.stay_minutes, {
       min: 0,
       max: 1440,
@@ -1423,10 +1426,8 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         categoryKey,
         stayMinutes,
         Boolean(payload.forked ?? stop.is_forked),
-        // An omitted dayLocked/timeLocked keeps the stored pin; only an explicit value changes it.
-        // A reserved time also pins the day.
-        normalizeDayLocked(payload.dayLocked === undefined ? stop.day_locked : payload.dayLocked) || timeLocked,
-        timeLocked,
+        locks.dayLocked,
+        locks.timeLocked,
         stopIdNumber,
       ],
     );

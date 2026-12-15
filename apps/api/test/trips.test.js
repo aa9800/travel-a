@@ -233,3 +233,27 @@ test("trip replacement retains the place record for an unchanged location", asyn
   assert.equal(calls.find(({ sql }) => /INSERT INTO trip_stops/.test(sql)).params[2], 555);
   assert.ok(!calls.some(({ sql }) => /INSERT INTO places|DELETE FROM places/.test(sql)));
 });
+
+test("a bulk stop save keeps each stop's day, reserved time and pins when the payload omits them", async () => {
+  const calls = installFakeDb((sql) => {
+    if (/FROM trips\s+WHERE id = \? AND user_id = \?/.test(sql)) return [[{ ...tripRow, start_date: "2027-01-04", days: 2 }]];
+    if (/FROM trip_days\s+WHERE trip_id = \?/.test(sql)) return [[{ id: 11, day_number: 1 }, { id: 12, day_number: 2 }]];
+    if (/ts\.id AS stopId/.test(sql)) {
+      return [[
+        { stopId: 300, id: 900, name: "Bistro", dayNumber: 2, dayLocked: 1, timeLocked: 1, arrivalTime: "18:00:00" },
+        { stopId: 301, id: 901, name: "Cafe", dayNumber: 1, dayLocked: 1, timeLocked: 0, arrivalTime: "11:00:00" },
+      ]];
+    }
+  });
+  const stops = [
+    { id: "300", name: "Bistro" },
+    { id: "301", name: "Cafe", dayNumber: 1, dayLocked: 0, time: "15:00" },
+    { name: "New", dayNumber: 1 },
+  ];
+  assert.equal(await updateTrip(42, "9", { days: 2, stops }), true);
+  const inserts = calls.filter(({ sql }) => /INSERT INTO trip_stops/.test(sql));
+  assert.deepEqual(
+    inserts.map(({ params }) => [params[1], params[4], params.at(-2), params.at(-1)]),
+    [[12, "18:00:00", 1, 1], [11, "15:00:00", 0, 0], [11, "10:00:00", 0, 0]],
+  );
+});

@@ -97,6 +97,14 @@ export function normalizeTimeLocked(value) {
   return normalizeDayLocked(value);
 }
 
+// Pins for a saved stop. An omitted value keeps the previous one; a reserved time also pins the day.
+// previous: { dayLocked, timeLocked } of the stored stop, or undefined for a new stop.
+export function resolveStopLocks(payload, previous) {
+  const timeLocked = normalizeTimeLocked(payload?.timeLocked ?? previous?.timeLocked);
+  const dayLocked = normalizeDayLocked(payload?.dayLocked ?? previous?.dayLocked) || timeLocked;
+  return { dayLocked, timeLocked };
+}
+
 export function isFixedDayStop(stop) {
   return isLodgingStop(stop) || normalizeDayLocked(stop?.day_locked) === 1 ||
     normalizeTimeLocked(stop?.time_locked) === 1;
