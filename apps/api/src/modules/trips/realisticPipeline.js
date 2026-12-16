@@ -1,3 +1,4 @@
+import { LODGING_CATEGORY_KEY, isLodgingCategoryKey } from "@travel/shared/stopRules";
 import { getDbPool } from "../../database/mysql.js";
 import { toDateOnly } from "../../lib/dateOnly.js";
 import { loadPlaceProfiles } from "../places/placeProfile.js";
@@ -38,7 +39,7 @@ export function toSchedulerDay(dateValue, startMinute, endMinute) {
 }
 
 function schedulerCategory(categoryKey) {
-  return categoryKey === "lodging" ? "attraction" : categoryKey;
+  return isLodgingCategoryKey(categoryKey) ? "attraction" : categoryKey;
 }
 
 async function buildRealisticPlan(
@@ -61,7 +62,7 @@ async function buildRealisticPlan(
       lat: stop.lat,
       lng: stop.lng,
       // Only the trip stop marks a lodging; a profile category never makes or unmakes one.
-      categoryKey: isLodgingStop(stop) ? "lodging" : schedulerCategory(profile?.categoryKey ?? stop.category_key),
+      categoryKey: isLodgingStop(stop) ? LODGING_CATEGORY_KEY : schedulerCategory(profile?.categoryKey ?? stop.category_key),
       profile,
       stayMinutes: Number(stop.stay_minutes) || profile?.typicalStayMinutes || 60,
       fixedDay: isFixedDayStop(stop) ? dayIndexById.get(String(stop.trip_day_id)) + 1 : undefined,
