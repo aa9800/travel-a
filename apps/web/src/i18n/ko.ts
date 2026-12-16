@@ -263,7 +263,7 @@ export const ko = {
   "planner.briefing.unscheduledCount": "일정에 넣지 못한 장소 · {count}곳",
   "planner.briefing.waitMeal": "{name}의 {meal} 식사 시간({time})까지 {duration} 대기합니다.",
   "planner.briefing.waitReservation": "{name} 예약 시각({time})까지 {duration} 대기합니다.",
-  "planner.briefing.fixedTimeIgnored": "{name}의 예약 시각 {time}이 그날 일정 범위 밖이라 시간 고정을 적용하지 않았습니다.",
+  "planner.briefing.fixedTimeIgnored": "{name}의 예약 시각 {time}은 고정할 날짜가 없어 시간 고정을 적용하지 않았습니다.",
   "planner.briefing.waitOpening": "{name}의 개점 시각({time})까지 {duration} 대기합니다.",
   "planner.briefing.walk": "도보 합계는 {km}km입니다.",
   "planner.briefing.overtime": "이날은 {time}까지 이어집니다({duration} 초과). 장소를 빼려면 목록에서 삭제하세요.",

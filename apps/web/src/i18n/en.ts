@@ -264,7 +264,7 @@ export const en: Record<MessageKey, string> = {
   "planner.briefing.unscheduledCount": "Unscheduled places · {count}",
   "planner.briefing.waitMeal": "Wait {duration} until {meal} at {name} ({time}).",
   "planner.briefing.waitReservation": "Wait {duration} for your {time} reservation at {name}.",
-  "planner.briefing.fixedTimeIgnored": "The {time} reservation at {name} falls outside that day's schedule, so the time lock was not applied.",
+  "planner.briefing.fixedTimeIgnored": "The {time} reservation at {name} has no day to keep it on, so the time lock was not applied.",
   "planner.briefing.waitOpening": "Wait {duration} until {name} opens at {time}.",
   "planner.briefing.walk": "Total walking distance: {km} km.",
   "planner.briefing.overtime": "This day runs until {time} ({duration} over). Delete a place from the list to shorten it.",

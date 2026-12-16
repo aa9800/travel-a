@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { PlannerStop } from "@travel/shared";
+import { isLodgingCategoryKey } from "@travel/shared/stopRules";
 import { useT } from "@/i18n/LanguageProvider";
 import type { StopTimeLock } from "@/lib/stopTimeLock";
 import { StopDayChips } from "./StopDayChips";
@@ -75,7 +76,10 @@ export function StopSchedulePopover({ stop, days, children, onDayChange, onLockC
       {open ? (
         <div ref={popoverRef} id={popoverId} className="stop-schedule__popover" role="dialog" aria-label={label}>
           <StopDayChips stop={stop} days={days} compact onChange={onDayChange} />
-          <StopTimeLockControl stop={stop} onLockChange={onLockChange} onTimeChange={onTimeChange} />
+          {/* A night's lodging is where the day ends, not a timed visit, so it has no reservation time. */}
+          {isLodgingCategoryKey(stop.categoryKey) ? null : (
+            <StopTimeLockControl stop={stop} onLockChange={onLockChange} onTimeChange={onTimeChange} />
+          )}
         </div>
       ) : null}
     </div>
