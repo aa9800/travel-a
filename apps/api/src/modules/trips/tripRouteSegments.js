@@ -371,9 +371,7 @@ async function fetchCachedRouteSegment(from, to, kind, travelRegion, segmentCach
 export async function buildRouteSegments({
   orderedNodes,
   startAnchor,
-  endAnchor,
   transportType,
-  clusterByStopId,
   travelRegion,
   segmentCache = null,
   incomingLegs = null,
@@ -410,22 +408,7 @@ export async function buildRouteSegments({
   for (let index = 0; index < orderedNodes.length - 1; index += 1) {
     const current = orderedNodes[index];
     const next = orderedNodes[index + 1];
-    const sameCluster =
-      transportType === "car" &&
-      clusterByStopId &&
-      clusterByStopId.get(current.id) === clusterByStopId.get(next.id);
-    await addSegment(
-      `${current.id}-${next.id}`,
-      current,
-      next,
-      sameCluster ? "walk" : transportType,
-      incomingLegs?.[index + 1],
-    );
-  }
-
-  if (endAnchor) {
-    const lastStop = orderedNodes[orderedNodes.length - 1];
-    await addSegment(`${lastStop.id}-end`, lastStop, endAnchor, transportType);
+    await addSegment(`${current.id}-${next.id}`, current, next, transportType, incomingLegs?.[index + 1]);
   }
 
   return segments;

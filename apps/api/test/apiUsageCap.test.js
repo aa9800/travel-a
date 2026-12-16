@@ -14,7 +14,7 @@ import {
   resetApiUsageCapState,
 } from "../src/lib/apiUsageCap.js";
 import { aiLabRuntime, analyzeYoutubeVideo } from "../src/modules/ai-lab/aiLab.service.js";
-import { optimizeTripRoute } from "../src/modules/trips/trips.optimizer.js";
+import { optimizeTripRoute } from "../src/modules/trips/realisticPipeline.js";
 import { installFakeDb } from "./helpers/fakeDb.js";
 import { loadEnv } from "./helpers/loadEnv.js";
 
@@ -608,7 +608,7 @@ test("apiUsageCap integration: rejected fetch calls still count as 1 usage towar
       }]];
     }
     if (/FROM trip_days/.test(sql)) {
-      return [[{ id: 92, day_number: 1 }]];
+      return [[{ id: 92, day_number: 1, date: "2026-12-14" }]];
     }
     if (/FROM trip_stops ts/.test(sql)) {
       return [[
@@ -698,7 +698,7 @@ test("apiUsageCap integration: rejected fetch calls still count as 1 usage towar
   assert.equal(calls.routes, 1);
 });
 
-test("apiUsageCap integration: Google Routes in trips.optimizer.js goes through common cap and falls back to heuristic without fetch when capped", async (t) => {
+test("apiUsageCap integration: Google Routes in the trip optimisation goes through common cap and falls back to heuristic without fetch when capped", async (t) => {
   const origFetch = globalThis.fetch;
   const origGoogleKey = env.googleMaps.serverApiKey;
   const origKakaoKey = env.kakao.restApiKey;
@@ -797,7 +797,7 @@ test("apiUsageCap integration: Google Routes in trips.optimizer.js goes through 
       }]];
     }
     if (/FROM trip_days/.test(sql)) {
-      return [[{ id: 91, day_number: 1 }]];
+      return [[{ id: 91, day_number: 1, date: "2026-12-14" }]];
     }
     if (/FROM trip_stops ts/.test(sql)) {
       return [[...stops]];

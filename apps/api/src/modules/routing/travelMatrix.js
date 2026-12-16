@@ -220,7 +220,7 @@ export async function getTravelMatrix(points, mode, options = {}) {
   return { minutes, km, walkKm, source: overallSource(sources), sources };
 }
 
-// Last resort: whole matrix from the legacy straight-line formulas.
+// Last resort: whole matrix from the straight-line formulas in travelEstimate.js.
 function estimateOnly(points, mode) {
   const kind = mode === "transit" ? "subway" : mode;
   const n = points.length;

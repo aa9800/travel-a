@@ -133,8 +133,6 @@ async function buildRealisticPlan(
       previousIndex = currentIndex;
       return {
         ...visit,
-        // The scheduler placed reservations itself; write its times as computed.
-        scheduledTime: true,
         stop: stopsById.get(visit.id),
         mode: walkKm === visit.kmFromPrev ? "walk" : transportType,
       };
@@ -242,42 +240,16 @@ export function reorderTripRoute(userId, tripId, dayNumber, stopIds) {
   });
 }
 
-// Manual reorder: the realistic path first, then the legacy optimiser with the same manual order.
-// A changed stop list (409) is the caller's problem and is not retried.
-export async function reorderWithFallback(userId, tripId, dayNumber, stopIds, { reorder = reorderTripRoute, fallback }) {
-  // The legacy path tolerates a partial list, so a malformed one is rejected here for both paths.
+export function optimizeTripRoute(userId, tripId) {
+  return optimizeWithPlan(userId, Number(tripId), buildRealisticPlan);
+}
+
+// A malformed list is rejected before a transaction is opened; a stale one is rejected inside it.
+export async function reorderTrip(userId, tripId, dayNumber, stopIds) {
   if (!Array.isArray(stopIds) || stopIds.some((id) => !id) || new Set(stopIds).size !== stopIds.length) {
     const error = new Error("장소 목록이 변경되었습니다. 일정을 새로고침해주세요.");
     error.status = 409;
     throw error;
   }
-  if (process.env.TRIPFLOW_OPTIMIZER !== "legacy") {
-    try {
-      return await reorder(userId, tripId, dayNumber, stopIds);
-    } catch (error) {
-      if (error?.status === 409) throw error;
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(`[trip-optimizer] Reorder falling back to legacy for trip ${tripId}: ${message.replace(/\s+/g, " ")}`);
-    }
-  }
-  return fallback(userId, tripId, { manualOrderByDay: { [dayNumber]: stopIds } });
-}
-
-export async function runTripOptimization(userId, tripId, options, buildLegacyPlan) {
-  const tripIdNumber = Number(tripId);
-  const manualOrderByDay = options?.manualOrderByDay ?? {};
-  if (process.env.TRIPFLOW_OPTIMIZER !== "legacy" && Object.keys(manualOrderByDay).length === 0) {
-    try {
-      return await optimizeWithPlan(userId, tripIdNumber, buildRealisticPlan);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(
-        `[trip-optimizer] Falling back to legacy for trip ${tripIdNumber}: ${message.replace(/\s+/g, " ")}`,
-      );
-    }
-  }
-
-  return optimizeWithPlan(userId, tripIdNumber, (_connection, input) =>
-    buildLegacyPlan(input, manualOrderByDay),
-  );
+  return reorderTripRoute(userId, tripId, dayNumber, stopIds);
 }
