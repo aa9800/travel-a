@@ -934,7 +934,7 @@ button {
   box-shadow: var(--shadow-lg);
 }
 
-.setup-builder__footer .form-feedback {
+.setup-builder__footer :is(.form-feedback, .planner-field__hint) {
   flex: 1 1 240px;
   margin: 0;
 }
