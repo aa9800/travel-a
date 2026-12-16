@@ -399,9 +399,6 @@ export function PlannerPage() {
     endPoint: tripDetail?.tripConfig.endPoint ?? null,
     unscheduledIds,
   });
-  const hasBriefing = displayStopsCount > 0 || Boolean(
-    tripDetail?.briefingNotes?.length || dayUnscheduled,
-  );
 
   return (
     <div className="planner-page">
@@ -553,7 +550,8 @@ export function PlannerPage() {
                 })}
               </>
             )}
-            {tripDetail && hasBriefing ? (
+            {/* InsightPanel renders nothing when it has no lines. */}
+            {tripDetail ? (
               <InsightPanel
                 key={`${tripDetail.trip.id}-${tripDetail.selectedDayNumber}`}
                 briefing={routeBriefing}

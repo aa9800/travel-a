@@ -1,6 +1,7 @@
 import { placeCategoryLabels } from "./placeCategories";
 import type { PlaceDetail } from "./placesApi";
 import type { SetupPlannerStop, StopFormState } from "./setupStopForm.ts";
+import { appliedTimeLock } from "./stopTimeLock.ts";
 
 const MAP_POSITIONS = [
   { x: 18, y: 52 },
@@ -44,7 +45,7 @@ export function mapStopPreview(
     websiteUrl: form.websiteUrl || undefined,
     providerUrl: form.providerUrl || undefined,
     openingHours: form.openingHours,
-    time: form.visitTimeMode === "manual" ? form.time : "자동 배정",
+    time: form.visitTimeMode === "manual" && appliedTimeLock(form) === 1 ? form.time : "자동 배정",
     congestion: 0,
     stayMinutes: form.stayMinutes,
     travelMinutes: 0,

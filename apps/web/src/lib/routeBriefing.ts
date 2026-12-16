@@ -80,7 +80,8 @@ export function buildRouteBriefing({
     stopCount: visits.length,
     travel: distanceKm > 0 || minutes > 0 ? { distanceKm, minutes } : null,
     longestLeg,
-    start: startPoint?.name ? { name: startPoint.name, kind: startKind } : null,
+    // Start and end frame the day's visits, so a day without visits names neither.
+    start: startPoint?.name && visits.length > 0 ? { name: startPoint.name, kind: startKind } : null,
     end: endPoint?.name && visits.length > 0 ? { name: endPoint.name } : null,
   };
 }

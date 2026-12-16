@@ -3,7 +3,7 @@ import type { TranslateParams } from "@/i18n/LanguageProvider";
 import type { SetupPlannerStop } from "./setupStopForm.ts";
 import { findStopMissingReservationTime } from "./setupStopSchedule.ts";
 import { getStopDisplayDay, toStopDayPayload } from "./stopDaySelection.ts";
-import { toStopTimePayload } from "./stopTimeLock.ts";
+import { appliedTimeLock, toStopTimePayload } from "./stopTimeLock.ts";
 
 export type SetupSubmitIssue = {
   key: MessageKey;
@@ -43,7 +43,8 @@ export function buildSetupStopsPayload(
     ...toStopTimePayload(stop),
     name: stop.name,
     categoryKey: stop.categoryKey,
-    time: stop.visitTimeMode === "manual" ? stop.time : "10:00",
+    // A time is kept only when its lock applies (never for a lodging; see appliedTimeLock).
+    time: stop.visitTimeMode === "manual" && appliedTimeLock(stop) === 1 ? stop.time : "10:00",
     stayMinutes: stop.stayMinutes,
     travelMinutes: 0,
     distanceKm: 0,
