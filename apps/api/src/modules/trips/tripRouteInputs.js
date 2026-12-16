@@ -1,3 +1,8 @@
+import { isDayFixed, isLodgingCategoryKey } from "@travel/shared/stopRules";
+import { parseJsonValue } from "../../lib/json.js";
+
+export { parseJsonValue };
+
 export const DEFAULT_DAY_START_MINUTE = 10 * 60;
 export const DEFAULT_DAY_END_MINUTE = 20 * 60;
 
@@ -16,22 +21,6 @@ export function mapPositionForIndex(index) {
     x: 24 + (index % 4) * 14,
     y: 28 + Math.floor(index / 4) * 18,
   };
-}
-
-export function parseJsonValue(value, fallback) {
-  if (!value) {
-    return fallback;
-  }
-
-  if (typeof value === "object") {
-    return value;
-  }
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
 }
 
 export function hasValidCoordinates(point) {
@@ -89,7 +78,7 @@ export function normalizeDayLocked(value) {
 }
 
 export function isLodgingStop(stop) {
-  return stop?.category_key === "lodging";
+  return isLodgingCategoryKey(stop?.category_key);
 }
 
 // 1 when the stop's arrival time is a reservation the optimizer must keep.
@@ -106,8 +95,11 @@ export function resolveStopLocks(payload, previous) {
 }
 
 export function isFixedDayStop(stop) {
-  return isLodgingStop(stop) || normalizeDayLocked(stop?.day_locked) === 1 ||
-    normalizeTimeLocked(stop?.time_locked) === 1;
+  return isDayFixed(
+    stop?.category_key,
+    normalizeDayLocked(stop?.day_locked),
+    normalizeTimeLocked(stop?.time_locked),
+  );
 }
 
 export function toRouteAnchor(point) {

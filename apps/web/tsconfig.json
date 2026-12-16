@@ -11,6 +11,9 @@
       ],
       "@travel/shared": [
         "../../packages/shared/src"
+      ],
+      "@travel/shared/*": [
+        "../../packages/shared/src/*"
       ]
     },
     "types": [

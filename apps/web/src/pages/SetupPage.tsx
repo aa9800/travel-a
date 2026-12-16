@@ -59,7 +59,7 @@ type StopFormState = {
   openingHours: string[];
 };
 
-type SetupPlannerStop = PlannerStop & StopTimeLock & {
+type SetupPlannerStop = PlannerStop & {
   visitTimeMode?: "auto" | "manual";
   travelPending?: boolean;
 };

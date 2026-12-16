@@ -64,6 +64,7 @@ export type PlannerStop = {
   stopOrder?: number;
   dayNumber?: number;
   dayLocked?: 0 | 1;
+  timeLocked?: 0 | 1;
   distanceKm?: number;
   forked?: boolean;
   position: {

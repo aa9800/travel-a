@@ -1,8 +1,8 @@
 import type { PlannerStop } from "@travel/shared";
 import { selectStopDay } from "./stopDaySelection.ts";
 
-/** The API's `timeLocked` flag; kept here until the shared PlannerStop type carries it. */
-export type StopTimeLock = { timeLocked?: 0 | 1 };
+/** The API's `timeLocked` flag, as carried by the shared PlannerStop type. */
+export type StopTimeLock = Pick<PlannerStop, "timeLocked">;
 
 type TimeLockStop = Pick<PlannerStop, "time" | "dayNumber"> & StopTimeLock;
 

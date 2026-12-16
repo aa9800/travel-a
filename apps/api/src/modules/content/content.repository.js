@@ -3,22 +3,7 @@ import { executeLocalizedQuery } from "../../lib/localizedQuery.js";
 import { pickLocalizedText } from "../../lib/requestLang.js";
 import { getDbPool } from "../../database/mysql.js";
 import { getSavedAiPlaces } from "../ai-lab/aiLab.repository.js";
-
-function parseJsonValue(value, fallback) {
-  if (!value) {
-    return fallback;
-  }
-
-  if (typeof value === "object") {
-    return value;
-  }
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
-}
+import { parseJsonValue } from "../../lib/json.js";
 
 async function getLatestTripAnalysis(connection, tripId) {
   const [analysisIdRows] = await connection.execute(

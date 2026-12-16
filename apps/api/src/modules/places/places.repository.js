@@ -1,6 +1,7 @@
 import { getDbPool } from "../../database/mysql.js";
 import { toSafeHttpUrl } from "../../lib/safeUrl.js";
 import { canViewPlace, isPrivatePlace, PUBLIC_PLACE_SOURCE_TYPES } from "./places.access.js";
+import { parseJsonValue } from "../../lib/json.js";
 
 const PLACE_COLUMNS = `
   id,
@@ -22,22 +23,6 @@ const PLACE_COLUMNS = `
 `;
 // Several rows can share a provider_place_id (each imported trip clones its places privately).
 const PROVIDER_LOOKUP_LIMIT = 20;
-
-function parseJsonValue(value, fallback) {
-  if (!value) {
-    return fallback;
-  }
-
-  if (typeof value === "object") {
-    return value;
-  }
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
-}
 
 function normalizeProvider(value) {
   if (value === "kakao" || value === "google" || value === "internal") {
