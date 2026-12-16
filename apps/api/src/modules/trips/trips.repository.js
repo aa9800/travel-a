@@ -1,7 +1,7 @@
 // Trip-level reads and writes: list, detail, create, update, delete and save a trip.
 import { toDateOnly } from "../../lib/dateOnly.js";
 import { getDbPool } from "../../database/mysql.js";
-import { parseJsonValue } from "./tripRouteInputs.js";
+import { isLodgingStop, parseJsonValue } from "./tripRouteInputs.js";
 import { getAnalysisWarnings, getLatestTripAnalysis } from "./tripOptimizationStore.js";
 import {
   addDays, buildThemeJson, createId, getStopList, normalizeDate, normalizeDays, normalizeInteger,
@@ -56,7 +56,7 @@ async function getSelectedDayStartPoint(
   // on from where the previous day ended (same rule as the scheduler).
   const previous = normalizeLocationPoint(rows[0] ?? null);
   if (!previous) return normalizeLocationPoint(fallbackStartPoint);
-  return { ...previous, kind: rows[0].category_key === "lodging" ? "lodging" : "carryOver" };
+  return { ...previous, kind: isLodgingStop(rows[0]) ? "lodging" : "carryOver" };
 }
 
 async function syncTripDays(connection, tripId, startDate, days) {
