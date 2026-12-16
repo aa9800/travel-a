@@ -5,6 +5,7 @@ import { getStopPin } from "./stopPin.ts";
 import { isStopDayFixed, getStopDisplayDay } from "./stopDaySelection.ts";
 import {
   getReservationTime,
+  resolveManualStopTime,
   selectStopDayKeepingTime,
   selectStopTimeLock,
   toStopTimePayload,
@@ -59,4 +60,12 @@ test("a lodging's time lock left over from the form is never applied, checked or
   assert.equal(getStopPin({ ...lodging, time: "09:00", dayLocked: 1 })?.kind, "day");
   // Switching back to a visit keeps the lock the user set.
   assert.deepEqual(toStopTimePayload({ ...lodging, categoryKey: "food" as const }), { timeLocked: 1 });
+});
+
+test("a manual time is kept only when its lock applies", () => {
+  const manual = { visitTimeMode: "manual" as const, timeLocked: 1 as const, time: "09:00" };
+  assert.equal(resolveManualStopTime(manual, "auto"), "09:00");
+  assert.equal(resolveManualStopTime({ ...manual, categoryKey: "lodging" }, "auto"), "auto");
+  assert.equal(resolveManualStopTime({ ...manual, visitTimeMode: "auto" as const }, "auto"), "auto");
+  assert.equal(resolveManualStopTime({ ...manual, timeLocked: 0 as const }, "auto"), "auto");
 });

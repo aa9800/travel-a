@@ -18,6 +18,14 @@ export function appliedTimeLock(stop: LockedStop) {
   return effectiveTimeLock(stop.categoryKey, stop.timeLocked);
 }
 
+/** The time a setup stop shows and saves: its own only in manual mode with an applied lock. */
+export function resolveManualStopTime(
+  stop: LockedStop & { visitTimeMode?: "auto" | "manual"; time: string },
+  fallback: string,
+) {
+  return stop.visitTimeMode === "manual" && appliedTimeLock(stop) === 1 ? stop.time : fallback;
+}
+
 /** The reserved "HH:MM" of a time-locked stop, or null. */
 export function getReservationTime(stop: Pick<PlannerStop, "time"> & LockedStop) {
   return appliedTimeLock(stop) === 1 && HHMM.test(stop.time) ? stop.time : null;
