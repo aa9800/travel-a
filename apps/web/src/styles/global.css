@@ -939,6 +939,12 @@ button {
   margin: 0;
 }
 
+/* A long error scrolls inside the bar, so the bar never outgrows the space kept for it. */
+.setup-builder__footer .form-feedback {
+  max-height: 4.5em;
+  overflow-y: auto;
+}
+
 .planner-editor-card:is(.setup-basics, .setup-stop-editor, .setup-stop-list) {
   min-width: 0;
   padding: 16px;
