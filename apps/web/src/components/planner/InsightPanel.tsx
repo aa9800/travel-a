@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useLanguage, useT } from "@/i18n/LanguageProvider";
 import type { ReactNode } from "react";
-import { Flag, MapPin, Route, Timer, Info } from "lucide-react";
+import { Flag, Route, Timer, Info } from "lucide-react";
 import { formatDuration } from "@/lib/duration";
 import { buildServerBriefingLines, type BriefingLineContent, type RouteBriefing } from "@/lib/routeBriefing";
 import type { PlannerBriefingNote, PlannerUnscheduled } from "@/lib/tripsApi";
@@ -49,12 +49,6 @@ export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: I
       },
     });
   }
-
-  lines.push({
-    key: "stops",
-    icon: <MapPin size={15} />,
-    content: { key: "planner.briefing.stops", params: { count: briefing.stopCount } },
-  });
 
   if (briefing.travel) {
     lines.push({

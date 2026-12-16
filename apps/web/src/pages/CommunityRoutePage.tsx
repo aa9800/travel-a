@@ -625,12 +625,12 @@ export function CommunityRoutePage() {
                             <span>{stop.distanceKm.toFixed(1)}km</span>
                           </div>
 
-                          <div className="community-route-stop-card__memo">
-                            <strong>{t("route.authorTip")}</strong>
-                            <p>
-                              {stop.memo || t("route.defaultMemo")}
-                            </p>
-                          </div>
+                          {stop.memo ? (
+                            <div className="community-route-stop-card__memo">
+                              <strong>{t("route.authorTip")}</strong>
+                              <p>{stop.memo}</p>
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     ))}

@@ -39,7 +39,7 @@ export const serverMessagesEn: Record<string, string> = {
     "Extracted places from the video and saved them to My Page.",
   "영상에서 장소 후보를 찾았지만 위치 확인에 실패했습니다.":
     "Found place candidates in the video, but couldn't verify their locations.",
-  "자막은 찾았지만 검증된 장소를 찾지 못했습니다.":
+  "자막은 찾았지만 영상에서 위치를 확인할 수 있는 장소를 찾지 못했습니다.":
     "Captions were found, but no verified places were in them.",
   "자막을 찾지 못해 분석 결과가 비어 있습니다.":
     "No captions were found, so the analysis came back empty.",

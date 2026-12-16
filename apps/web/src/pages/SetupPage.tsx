@@ -285,6 +285,7 @@ export function SetupPage() {
         </div>
         <div className="setup-builder__footer">
           {optimizeError ? <p className="form-feedback form-feedback--error" role="alert">{optimizeError}</p> : null}
+          <p className="planner-field__hint">{t("setup.optimizeHint")}</p>
           <button
             type="button"
             className="button button--primary"

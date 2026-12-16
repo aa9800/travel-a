@@ -499,6 +499,7 @@ export function PlannerCanvas({
         }
       } catch (error) {
         if (!isStale()) {
+          console.warn("Map failed to load; showing the schematic map.", error);
           setMapError(error instanceof Error ? error.message : translate("planner.canvas.mapError"));
         }
       }
@@ -546,7 +547,7 @@ export function PlannerCanvas({
       {mapError && geoStops.length > 0 ? (
         <SchematicRouteMap
           stops={geoStops as Array<PlannerStop & { lat: number; lng: number }>}
-          note={t("planner.canvas.schematicNote", { reason: mapError })}
+          note={t("planner.canvas.schematicNote")}
         />
       ) : null}
 
