@@ -1668,7 +1668,7 @@ export async function analyzeYoutubeVideo({ userId, youtubeUrl, travelRegion = "
           ? "영상에서 장소를 추출해 마이페이지에 저장했습니다."
           : unverifiedPlaces.length > 0
             ? "영상에서 장소 후보를 찾았지만 위치 확인에 실패했습니다."
-            : "자막은 찾았지만 검증된 장소를 찾지 못했습니다.",
+            : "자막은 찾았지만 영상에서 위치를 확인할 수 있는 장소를 찾지 못했습니다.",
       extraction: {
         id: String(extractionId),
         youtubeUrl: canonicalUrl,

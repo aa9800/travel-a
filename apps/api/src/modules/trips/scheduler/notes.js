@@ -124,7 +124,7 @@ export function buildNotes(model, dayResults, unscheduled) {
       stopId: place.id,
       message: allDaysClosed
         ? `${place.name}은(는) 방문 가능한 여행 날짜에 모두 휴무`
-        : `${place.name}은(는) 최종 일정에 배치되지 않음`,
+        : `${place.name}은(는) 시간이 부족해 일정에 넣지 못했습니다.`,
     });
   }
 
