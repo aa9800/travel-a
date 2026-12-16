@@ -97,3 +97,13 @@ test("the saved stops carry display order, the trip's transport and a default ti
     },
   ]);
 });
+
+test("a lodging left in manual time mode is saved with the automatic default time and no lock", () => {
+  const lodging = { ...stop, categoryKey: "lodging" as const, visitTimeMode: "manual" as const, timeLocked: 1 as const, time: "09:00" };
+  const [saved] = buildSetupStopsPayload([lodging], 3, "walk");
+  assert.equal(saved.time, "10:00");
+  assert.equal(saved.timeLocked, 0);
+  const [visit] = buildSetupStopsPayload([{ ...lodging, categoryKey: "restaurant" as const }], 3, "walk");
+  assert.equal(visit.time, "09:00");
+  assert.equal(visit.timeLocked, 1);
+});

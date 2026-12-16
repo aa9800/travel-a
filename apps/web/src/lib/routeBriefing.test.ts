@@ -188,3 +188,15 @@ test("names the lodging the day ends at, only when the server gives one", () => 
   );
   assert.equal(buildRouteBriefing(base).end, null);
 });
+
+test("a day with no visits has nothing to brief, not even its start point", () => {
+  const briefing = buildRouteBriefing({
+    stops: [],
+    routeSegments: [],
+    startPoint: { name: "Hotel", address: "", lat: 1, lng: 1 },
+    startKind: "start",
+  });
+
+  assert.equal(briefing.start, null);
+  assert.equal(briefing.end, null);
+});
