@@ -3,7 +3,7 @@ import type { TravelRegion } from "@travel/shared";
 import { useT } from "@/i18n/LanguageProvider";
 import type { TripFormState } from "@/lib/setupTripForm";
 import { getTransportModeKey, TRANSPORT_MODES } from "@/lib/transportModes";
-import { getMapProvider, getTravelRegionLabel, travelRegionOptions } from "@/lib/travelRegion";
+import { getTravelRegionLabel, travelRegionOptions } from "@/lib/travelRegion";
 
 type SetupTripBasicsProps = {
   tripForm: TripFormState;
@@ -30,7 +30,6 @@ export function SetupTripBasics({
   startPointCard,
 }: SetupTripBasicsProps) {
   const t = useT();
-  const activeProvider = getMapProvider(tripForm.travelRegion);
 
   return (
     <section className="planner-editor-card setup-basics">
@@ -76,9 +75,6 @@ export function SetupTripBasics({
           </div>
           <p className="planner-field__hint">
             {t("setup.regionHint", { region: getTravelRegionLabel(tripForm.travelRegion) })}
-            {activeProvider === "kakao"
-              ? ` ${t("setup.providerKakao")}`
-              : ` ${t("setup.providerGoogle")}`}
           </p>
         </div>
 

@@ -339,7 +339,6 @@ export function MyPage() {
             <UserRound size={26} />
           </div>
           <div>
-            <span className="my-hero__eyebrow">{t("my.eyebrow")}</span>
             <h1>{profile?.nickname ?? t("my.defaultName")}</h1>
             <p>{profile?.email ?? t("my.profileLoading")}</p>
           </div>
@@ -383,17 +382,14 @@ export function MyPage() {
         <article className="my-stat-card">
           <span>{t("my.vault")}</span>
           <strong>{savedPlans.length + savedRoutes.length}</strong>
-          <p>{t("my.vaultHint")}</p>
         </article>
         <article className="my-stat-card">
           <span>{t("my.savedPlaces")}</span>
           <strong>{savedPlaces.length}</strong>
-          <p>{t("my.savedPlacesHint")}</p>
         </article>
         <article className="my-stat-card">
           <span>{t("my.trips")}</span>
           <strong>{savedPlans.length}</strong>
-          <p>{t("my.tripsHint")}</p>
         </article>
       </section>
 
@@ -401,7 +397,6 @@ export function MyPage() {
         <article className="panel my-section-card">
           <div className="my-section-card__header">
             <div>
-              <span>{t("my.travelVault")}</span>
               <h2>{t("my.libraryTitle")}</h2>
             </div>
             <Link to="/setup" className="button button--secondary">
@@ -479,7 +474,6 @@ export function MyPage() {
         <article className="panel my-section-card">
           <div className="my-section-card__header">
             <div>
-              <span>{t("my.places")}</span>
               <h2>{t("my.savedPlaces")}</h2>
             </div>
             <Link to="/place-extraction" className="button button--secondary">
@@ -557,7 +551,6 @@ export function MyPage() {
             </button>
 
             <div className="account-modal__header planner-picker-modal__header">
-              <span>{t("my.planner")}</span>
               <h2>{t("my.pickerTitle")}</h2>
               <p>
                 {t("my.pickerBody", { name: plannerPickerPlace.title })}
@@ -657,7 +650,6 @@ export function MyPage() {
             {accountDialog === "profile" ? (
               <>
                 <div className="account-modal__header">
-                  <span>{t("my.profile")}</span>
                   <h2>{t("my.editProfile")}</h2>
                   <p>{t("my.profileHint")}</p>
                 </div>
@@ -686,7 +678,6 @@ export function MyPage() {
 
                 <div className="account-modal__danger-box">
                   <div className="account-modal__header account-modal__header--danger">
-                    <span>{t("my.dangerZone")}</span>
                     <h2>{t("my.deleteAccount")}</h2>
                     <p>{t("my.deleteHint")}</p>
                   </div>
@@ -716,7 +707,6 @@ export function MyPage() {
             {accountDialog === "password" ? (
               <>
                 <div className="account-modal__header">
-                  <span>{t("my.security")}</span>
                   <h2>{t("my.changePassword")}</h2>
                   <p>{t("my.passwordHint")}</p>
                 </div>

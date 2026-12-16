@@ -197,11 +197,6 @@ export function SampleDayBoard(_props: { lang?: Lang }) {
             <path d="M0 -13 L4.5 3 L0 0.5 L-4.5 3 Z" />
             <text dy="16">N</text>
           </g>
-
-          <g className="sample-board__scale" transform="translate(514 266)" aria-hidden="true">
-            <path d="M0 -4 V0 H74 V-4" />
-            <text x="37" y="-7">{t("home.sampleBoardScale")}</text>
-          </g>
         </svg>
 
         <ol className="sample-board__days">

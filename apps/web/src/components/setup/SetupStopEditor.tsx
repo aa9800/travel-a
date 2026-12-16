@@ -92,11 +92,14 @@ export function SetupStopEditor({
             </button>
           </div>
           {stopForm.visitTimeMode === "manual" ? (
-            <input
-              type="time"
-              value={stopForm.time}
-              onChange={(event) => setStopForm((current) => ({ ...current, time: event.target.value }))}
-            />
+            <>
+              <input
+                type="time"
+                value={stopForm.time}
+                onChange={(event) => setStopForm((current) => ({ ...current, time: event.target.value }))}
+              />
+              <p className="planner-field__hint">{t("setup.timeLockHint")}</p>
+            </>
           ) : (
             <p className="planner-field__hint">{t("setup.autoHint")}</p>
           )}
