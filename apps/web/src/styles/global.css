@@ -7403,20 +7403,6 @@ html {
   text-anchor: middle;
 }
 
-.sample-board__scale path {
-  fill: none;
-  stroke: var(--ink-soft);
-  stroke-width: 1.25;
-}
-
-.sample-board__scale text {
-  fill: var(--ink-soft);
-  font-size: 10px;
-  font-weight: 600;
-  text-anchor: middle;
-  font-variant-numeric: tabular-nums;
-}
-
 .sample-board__tag {
   padding: 0;
   border: 0;
