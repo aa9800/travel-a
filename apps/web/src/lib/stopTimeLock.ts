@@ -1,4 +1,5 @@
 import type { PlannerStop } from "@travel/shared";
+import { effectiveTimeLock } from "@travel/shared/stopRules";
 import { selectStopDay } from "./stopDaySelection.ts";
 
 /** The API's `timeLocked` flag, as carried by the shared PlannerStop type. */
@@ -9,9 +10,17 @@ type TimeLockStop = Pick<PlannerStop, "time" | "dayNumber"> & StopTimeLock;
 const DEFAULT_RESERVATION_TIME = "10:00";
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** A stop as far as its time lock goes; a lodging's flag never applies (shared stopRules). */
+type LockedStop = StopTimeLock & { categoryKey?: unknown };
+
+/** The time lock that applies: a lodging left time-locked by the form counts as unlocked. */
+export function appliedTimeLock(stop: LockedStop) {
+  return effectiveTimeLock(stop.categoryKey, stop.timeLocked);
+}
+
 /** The reserved "HH:MM" of a time-locked stop, or null. */
-export function getReservationTime(stop: Pick<PlannerStop, "time"> & StopTimeLock) {
-  return stop.timeLocked === 1 && HHMM.test(stop.time) ? stop.time : null;
+export function getReservationTime(stop: Pick<PlannerStop, "time"> & LockedStop) {
+  return appliedTimeLock(stop) === 1 && HHMM.test(stop.time) ? stop.time : null;
 }
 
 /** Locking pins the stop's current time (and its day); unlocking leaves the day pin as it is. */
@@ -30,6 +39,6 @@ export function selectStopDayKeepingTime(dayNumber: number | null) {
   return { ...selectStopDay(dayNumber), ...(dayNumber === null ? { timeLocked: 0 as const } : {}) };
 }
 
-export function toStopTimePayload(stop: StopTimeLock) {
-  return { timeLocked: stop.timeLocked ?? 0 };
+export function toStopTimePayload(stop: LockedStop) {
+  return { timeLocked: appliedTimeLock(stop) };
 }

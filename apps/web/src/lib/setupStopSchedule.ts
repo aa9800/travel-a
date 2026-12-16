@@ -1,7 +1,7 @@
 import type { PlannerStop } from "@travel/shared";
 import { getStopOrderInDay } from "./setupStopGroups.ts";
 import { getStopDisplayDay } from "./stopDaySelection.ts";
-import { getReservationTime, selectStopDayKeepingTime, selectStopTimeLock, type StopTimeLock } from "./stopTimeLock.ts";
+import { appliedTimeLock, getReservationTime, selectStopDayKeepingTime, selectStopTimeLock, type StopTimeLock } from "./stopTimeLock.ts";
 
 type VisitTimeMode = "auto" | "manual";
 type ScheduleChange = Partial<Pick<PlannerStop, "dayNumber" | "dayLocked" | "time">> & StopTimeLock & {
@@ -41,6 +41,6 @@ export function applyStopSchedule<Stop extends ScheduleStop>(
 }
 
 /** The first time-locked stop whose reserved time is missing or not HH:MM. */
-export function findStopMissingReservationTime<Stop extends Pick<PlannerStop, "time"> & StopTimeLock>(stops: readonly Stop[]) {
-  return stops.find((stop) => stop.timeLocked === 1 && getReservationTime(stop) === null);
+export function findStopMissingReservationTime<Stop extends Pick<PlannerStop, "time"> & StopTimeLock & { categoryKey?: unknown }>(stops: readonly Stop[]) {
+  return stops.find((stop) => appliedTimeLock(stop) === 1 && getReservationTime(stop) === null);
 }

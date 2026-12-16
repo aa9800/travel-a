@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findStopMissingReservationTime } from "./setupStopSchedule.ts";
+import { getStopPin } from "./stopPin.ts";
 import { isStopDayFixed, getStopDisplayDay } from "./stopDaySelection.ts";
 import {
   getReservationTime,
@@ -47,4 +49,14 @@ test("the automatic day chip also releases the time lock; a day chip keeps it", 
 test("a malformed time is not shown as a reservation", () => {
   assert.equal(getReservationTime({ timeLocked: 1, time: "자동 배정" }), null);
   assert.equal(toStopTimePayload({}).timeLocked, 0);
+});
+
+test("a lodging's time lock left over from the form is never applied, checked or saved", () => {
+  const lodging = { categoryKey: "lodging" as const, timeLocked: 1 as const, time: "", dayNumber: 1 };
+  assert.equal(getReservationTime({ ...lodging, time: "09:00" }), null);
+  assert.deepEqual(toStopTimePayload(lodging), { timeLocked: 0 });
+  assert.equal(findStopMissingReservationTime([lodging]), undefined);
+  assert.equal(getStopPin({ ...lodging, time: "09:00", dayLocked: 1 })?.kind, "day");
+  // Switching back to a visit keeps the lock the user set.
+  assert.deepEqual(toStopTimePayload({ ...lodging, categoryKey: "food" as const }), { timeLocked: 1 });
 });
