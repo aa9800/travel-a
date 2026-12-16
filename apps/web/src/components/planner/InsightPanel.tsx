@@ -3,7 +3,7 @@ import { useLanguage, useT } from "@/i18n/LanguageProvider";
 import type { ReactNode } from "react";
 import { Flag, Route, Timer, Info } from "lucide-react";
 import { formatDuration } from "@/lib/duration";
-import { buildServerBriefingLines, type BriefingLineContent, type RouteBriefing } from "@/lib/routeBriefing";
+import { buildServerBriefingLines, dropRepeatedWalkNotes, formatBriefingKm, type BriefingLineContent, type RouteBriefing } from "@/lib/routeBriefing";
 import type { PlannerBriefingNote, PlannerUnscheduled } from "@/lib/tripsApi";
 
 type InsightPanelProps = {
@@ -57,7 +57,7 @@ export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: I
       content: {
         key: "planner.briefing.travel",
         params: {
-          km: briefing.travel.distanceKm.toFixed(1),
+          km: formatBriefingKm(briefing.travel.distanceKm),
           duration: formatDuration(briefing.travel.minutes, lang),
         },
       },
@@ -81,14 +81,14 @@ export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: I
         key: "planner.briefing.longest",
         params: {
           label: briefing.longestLeg.label,
-          km: briefing.longestLeg.distanceKm.toFixed(1),
+          km: formatBriefingKm(briefing.longestLeg.distanceKm),
           duration: formatDuration(briefing.longestLeg.minutes, lang),
         },
       },
     });
   }
 
-  for (const [index, content] of buildServerBriefingLines(notes, unscheduled, lang).entries()) {
+  for (const [index, content] of buildServerBriefingLines(dropRepeatedWalkNotes(notes, briefing.travel), unscheduled, lang).entries()) {
     lines.push({ key: `note-${index}`, icon: <Info size={15} />, content });
   }
 

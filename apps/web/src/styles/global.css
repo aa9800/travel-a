@@ -1305,6 +1305,7 @@ button {
 
 .place-selected-card {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: start;
   padding: 18px;
@@ -1312,6 +1313,20 @@ button {
   color: var(--d6);
   background: rgba(236, 253, 245, 0.88);
   border: 1px solid rgba(16, 185, 129, 0.18);
+}
+
+/* The name block shrinks first; on a narrow card the category and detail button move to the next line together. */
+.place-selected-card > div:not(.place-selected-card__actions) {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The category and detail button move together, never one without the other. */
+.place-selected-card__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .place-selected-card--compact {
@@ -2633,6 +2648,9 @@ button {
 .button--compact {
   padding: 9px 14px;
   font-size: 0.82rem;
+  /* Short labels such as "상세 보기" stay on one line instead of splitting in narrow cards. */
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .community-feed {

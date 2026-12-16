@@ -202,9 +202,26 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
 
   const analysis = trip.status === "draft" ? null : await getLatestTripAnalysis(db, tripIdNumber);
 
-  const summary = buildSummary(stopRows, analysis);
+  // The map totals describe the whole trip; without an analysis, sum the legs of every day.
+  let summaryRows = stopRows;
+  if (!analysis) {
+    const [totalRows] = await db.execute(
+      `
+        SELECT
+          COALESCE(SUM(ts.distance_km_from_prev), 0) AS distance_km_from_prev,
+          COALESCE(SUM(ts.travel_minutes_from_prev), 0) AS travel_minutes_from_prev
+        FROM trip_stops ts
+        INNER JOIN trip_days td ON td.id = ts.trip_day_id
+        WHERE td.trip_id = ?
+      `,
+      [tripIdNumber],
+    );
+    summaryRows = totalRows;
+  }
+  const summary = buildSummary(summaryRows, analysis);
   const warnings = getAnalysisWarnings(analysis);
-  const insights = buildInsights(stopRows, summary, warnings);
+  // Insights judge the selected day, so a draft passes that day's own totals.
+  const insights = buildInsights(stopRows, analysis ? summary : buildSummary(stopRows, null), warnings);
   const theme = parseJsonValue(trip.theme_json, {});
   const effectiveStartPoint = await getSelectedDayStartPoint(
     db,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PlannerStop } from "@travel/shared";
 import type { PlannerRouteSegment } from "@/lib/tripsApi";
-import { buildRouteBriefing, buildServerBriefingLines, getStartKind, narrowUnscheduledToStops } from "./routeBriefing.ts";
+import { buildRouteBriefing, buildServerBriefingLines, dropRepeatedWalkNotes, getStartKind, narrowUnscheduledToStops } from "./routeBriefing.ts";
 
 const stop = (id: string, travelMinutes: number, distanceKm: number) =>
   ({ id, name: id, travelMinutes, distanceKm }) as PlannerStop;
@@ -199,4 +199,15 @@ test("a day with no visits has nothing to brief, not even its start point", () =
 
   assert.equal(briefing.start, null);
   assert.equal(briefing.end, null);
+});
+
+test("drops the walking total only when it repeats the day's whole travel distance", () => {
+  const walk = (km: number) => ({ kind: "briefing" as const, day: 1, message: "", noteKind: "walk" as const, details: { km } });
+  const meal = { kind: "briefing" as const, day: 1, message: "", noteKind: "meal_missing" as const, details: { count: 1 } };
+  const notes = [walk(6.08), meal];
+  // An all-walking day: the walk total is the travel total shown one line above.
+  assert.deepEqual(dropRepeatedWalkNotes(notes, { distanceKm: 6.1, minutes: 74 }), [meal]);
+  // A driving day with a short walk keeps it, and so does a day without travel figures.
+  assert.deepEqual(dropRepeatedWalkNotes(notes, { distanceKm: 18.4, minutes: 50 }), notes);
+  assert.deepEqual(dropRepeatedWalkNotes(notes, null), notes);
 });
