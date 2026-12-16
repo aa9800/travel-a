@@ -71,7 +71,7 @@ export function normalizeTime(value, fallback) {
   }
 
   const trimmed = value.trim();
-  if (!/^\d{2}:\d{2}$/.test(trimmed)) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed)) {
     return fallback;
   }
 
