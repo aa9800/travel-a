@@ -389,7 +389,7 @@ export const en: Record<MessageKey, string> = {
   "setup.eyebrowNew": "Trip setup",
   "setup.loadError": "Couldn't load the trip.",
   "setup.lockedDayOutOfRange": "{name} is locked to a day outside this trip. Choose a different day on its place card.",
-  "setup.lodgingDayHint": "You start and end each day here.",
+  "setup.lodgingDayHint": "A lodging stays on its chosen day: you return there that night and start from it the next day.",
   "setup.lunch": "Lunch time",
   "setup.manual": "Set manually",
   "setup.timeLock": "Lock reservation time",
