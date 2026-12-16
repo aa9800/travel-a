@@ -29,6 +29,8 @@ function resolveStayMinutes(stop) {
   return DEFAULT_STAY_MINUTES;
 }
 
+const MINUTES_PER_DAY = 24 * 60;
+
 function buildPlace(stop, index, days) {
   const mealFit = resolveMealFit(stop);
   const canWaitForLunch = mealFitFor(mealFit, stop.categoryKey, "lunch");
@@ -36,8 +38,8 @@ function buildPlace(stop, index, days) {
   const hasFixedDay = Number.isInteger(fixedDay) && fixedDay >= 1 && fixedDay <= days.length;
   const stay = resolveStayMinutes(stop);
   const intervals = buildWeekdayIntervals(stop.profile);
-  // A reservation: the visit starts exactly at this minute on the fixed day. Ignored when there is
-  // no fixed day or the start is outside that day's window (the visit itself may run late).
+  // A reservation: the visit starts exactly at this minute on the fixed day. buildModel has already
+  // stretched that day's window around it, so it is ignored only without a fixed day.
   const fixedStartRaw = stop.fixedStartMinute;
   const fixedStartGiven = fixedStartRaw !== undefined && fixedStartRaw !== null;
   const fixedStartNumber = Number(fixedStartRaw);
@@ -135,16 +137,14 @@ export function buildModel(input) {
     }
   }
   const lodgings = new Set(lodgingByDay.values());
-  const places = stopsInput
-    .filter((stop) => !lodgings.has(stop))
-    .map((stop, index) => buildPlace(stop, index, days));
+  const visitStops = stopsInput.filter((stop) => !lodgings.has(stop));
 
   const hasStart = Boolean(input.startPoint);
   const seen = new Set(hasStart ? ["start"] : []);
-  for (const place of [...places, ...lodgings]) {
-    const id = String(place.id);
+  for (const stop of [...visitStops, ...lodgings]) {
+    const id = String(stop.id);
     if (seen.has(id)) {
-      throw new TypeError(`scheduleTrip: duplicate stop id "${place.id}"`);
+      throw new TypeError(`scheduleTrip: duplicate stop id "${stop.id}"`);
     }
     seen.add(id);
   }
@@ -160,6 +160,29 @@ export function buildModel(input) {
       ? { id: own.id, matrixIndex: indexById.get(String(own.id)), own: true }
       : (!isLastDay && previous) ? { ...previous, own: false } : null);
   }
+
+  // A reservation outranks the day window (user decision 2026-12-16): the day stretches to end after
+  // its latest reservation and to start early enough to reach its earliest one from where the day
+  // starts (the night's lodging or the start point; from any stop when the day carries on).
+  const minutes = input.matrix?.minutes ?? [];
+  for (const stop of visitStops) {
+    const fixedDay = Number(stop.fixedDay);
+    const fixedStart = stop.fixedStartMinute;
+    if (fixedStart === undefined || fixedStart === null) continue;
+    const start = Number(fixedStart);
+    if (!Number.isInteger(fixedDay) || fixedDay < 1 || fixedDay > days.length) continue;
+    if (!Number.isInteger(start) || start < 0 || start >= MINUTES_PER_DAY) continue;
+    const day = days[fixedDay - 1];
+    const target = indexById.get(String(stop.id));
+    const base = fixedDay > 1 ? nights[fixedDay - 2]?.matrixIndex : indexById.get("start");
+    const lead = target === undefined ? 0 : base !== undefined
+      ? Number(minutes[base]?.[target] ?? 0)
+      : Math.max(0, ...minutes.map((row) => Number(row?.[target] ?? 0)));
+    day.startMinute = Math.min(day.startMinute, Math.max(0, start - Math.ceil(lead)));
+    day.endMinute = Math.max(day.endMinute, Math.min(MINUTES_PER_DAY, start + Math.max(1, resolveStayMinutes(stop))));
+  }
+
+  const places = visitStops.map((stop, index) => buildPlace(stop, index, days));
   for (const place of places) {
     place.matrixIndex = indexById.get(String(place.id));
   }

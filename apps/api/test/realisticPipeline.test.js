@@ -339,8 +339,7 @@ test("a time-locked stop keeps its day and its reserved arrival time", async (t)
   assert.ok(!calls.some(({ sql, params }) => /SET trip_day_id = \?/.test(sql) && params.at(-1) === 201));
   const update = calls.find(({ sql, params }) => /arrival_time = /.test(sql) && /stop_order = \?/.test(sql) && params.at(-1) === 201);
   assert.equal(update.params[1], "14:00:00");
-  // The scheduler already honours the reservation, so its computed time is written as is (an
-  // ignored out-of-window reservation must not keep a stale time).
+  // The scheduler already honours the reservation, so its computed time is written as is.
   assert.doesNotMatch(update.sql, /IF\(time_locked/);
 });
 
@@ -442,25 +441,28 @@ test("without a saved scheduler result the detail names no lodging to return to"
   assert.equal(detail.tripConfig.endPoint, null);
 });
 
-test("a reservation the scheduler could not apply keeps its stored time", async (t) => {
-  // 08:30 is before the 10:00 day start, so the scheduler ignores it (and says so); a time-locked
-  // lodging is a night stop, not a timed visit. Neither stored time may be overwritten (2026-12-16).
+test("a reservation outside the day window is kept by stretching the day; a lodging's time lock does not apply", async (t) => {
+  // User decision 2026-12-16: 08:30 is before the 10:00 day start, so day 1 starts at 08:30. A night
+  // lodging is not a timed visit, so its time is the computed arrival.
   const { calls } = setUp(t, {
     stops: [
       makeStop(201, DAYS[0], { day_locked: 1, time_locked: 1, arrival_time: "08:30:00", leave_time: "09:00:00" }),
       makeStop(202, DAYS[0], { day_locked: 1 }),
-      makeStop(203, DAYS[0], { category_key: "lodging", day_locked: 1, time_locked: 1, arrival_time: "15:00:00", leave_time: "15:00:00" }),
+      makeStop(203, DAYS[0], { category_key: "lodging", day_locked: 1, time_locked: 1, arrival_time: "23:00:00", leave_time: "23:00:00" }),
     ],
   });
   assert.equal(await optimizeTripRoute(5, 99), true);
-  const update = (id) => calls.find(({ sql, params }) => /stop_order = \?/.test(sql) && params.at(-1) === id);
-  for (const id of [201, 203]) {
-    assert.ok(update(id), `stop ${id} is saved`);
-    assert.doesNotMatch(update(id).sql, /arrival_time = \?|leave_time = \?/, `stop ${id} keeps its time`);
+  const update = (id) => calls.find(({ sql, params }) =>
+    /stop_order = \?/.test(sql) && /travel_minutes_from_prev = \?/.test(sql) && params.at(-1) === id);
+  for (const id of [201, 202, 203]) {
+    const call = update(id);
+    assert.ok(call, `stop ${id} is saved as a routed stop`);
+    assert.equal((call.sql.match(/\?/g) ?? []).length, call.params.length, `stop ${id} parameters`);
   }
-  assert.match(update(202).sql, /arrival_time = \?/);
+  assert.deepEqual(update(201).params.slice(0, 3), [1, "08:30:00", "09:00:00"]);
+  assert.notEqual(update(203).params[1], "23:00:00");
   const payload = analysisPayload(calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql)));
-  assert.ok(payload.warnings.some(({ noteKind, stopId }) => noteKind === "fixed_time_ignored" && stopId === "201"));
+  assert.ok(!payload.warnings.some(({ noteKind }) => noteKind === "fixed_time_ignored"));
 });
 
 test("a stop at (0,0) is kept out of the route and the distance (moved from the legacy optimizer tests)", async (t) => {

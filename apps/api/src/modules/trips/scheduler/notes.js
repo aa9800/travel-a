@@ -138,7 +138,7 @@ export function buildNotes(model, dayResults, unscheduled) {
           placeName: place.name,
           time: place.fixedStartRequested === null ? null : formatMinute(place.fixedStartRequested),
         },
-        message: `${place.name}의 예약 시간이 그날 일정 범위 밖이거나 고정 일차가 없어 시간 고정을 적용하지 않음`,
+        message: `${place.name}의 예약 시간은 고정 일차가 없어 시간 고정을 적용하지 않음`,
       });
     }
     if (place.fixedDayInvalid) {

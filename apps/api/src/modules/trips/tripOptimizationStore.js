@@ -148,17 +148,17 @@ export async function loadTripOptimization(connection, userId, tripIdNumber) {
 }
 
 async function updateRouteStop(connection, visit, index) {
-  const { stop, arrive, depart, travelMinutesFromPrev, kmFromPrev, keepStoredTime = false } = visit;
+  const { stop, arrive, depart, travelMinutesFromPrev, kmFromPrev } = visit;
   const position = mapPositionForIndex(index);
-  // The scheduler places reservations itself, so its times are written as computed; a reservation it
-  // could not apply keeps the stored time instead.
-  const times = keepStoredTime ? [] : [formatMinutesToTime(arrive), formatMinutesToTime(depart)];
+  // The scheduler places reservations itself (stretching the day around one outside its window), so
+  // its times are written as computed.
   await connection.execute(
     `
       UPDATE trip_stops
       SET
         stop_order = ?,
-        ${keepStoredTime ? "" : "arrival_time = ?,\n        leave_time = ?,"}
+        arrival_time = ?,
+        leave_time = ?,
         travel_minutes_from_prev = ?,
         distance_km_from_prev = ?,
         congestion_score = ?,
@@ -169,7 +169,8 @@ async function updateRouteStop(connection, visit, index) {
     `,
     [
       index + 1,
-      ...times,
+      formatMinutesToTime(arrive),
+      formatMinutesToTime(depart),
       travelMinutesFromPrev,
       kmFromPrev,
       0,
