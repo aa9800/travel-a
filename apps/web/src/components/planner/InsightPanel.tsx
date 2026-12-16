@@ -50,14 +50,6 @@ export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: I
     });
   }
 
-  if (briefing.end) {
-    lines.push({
-      key: "end",
-      icon: <Flag size={15} />,
-      content: { key: "planner.briefing.toLodging", params: { name: briefing.end.name } },
-    });
-  }
-
   lines.push({
     key: "stops",
     icon: <MapPin size={15} />,
@@ -75,6 +67,15 @@ export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: I
           duration: formatDuration(briefing.travel.minutes, lang),
         },
       },
+    });
+  }
+
+  // After the travel total, so the folded panel keeps showing the total.
+  if (briefing.end) {
+    lines.push({
+      key: "end",
+      icon: <Flag size={15} />,
+      content: { key: "planner.briefing.toLodging", params: { name: briefing.end.name } },
     });
   }
 
