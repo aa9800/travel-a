@@ -7,6 +7,12 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./stopRules": "./src/stopRules.js"
+    "./stopRules": {
+      "types": "./src/stopRules.d.ts",
+      "default": "./src/stopRules.js"
+    }
+  },
+  "scripts": {
+    "test": "node --test \"src/**/*.test.js\""
   }
 }

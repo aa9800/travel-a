@@ -1,6 +1,7 @@
 // Known small case: 4 points on an east-west line stored in order L3,L1,L4,L2. Pass = returns true and a line order.
 import path from "node:path"; import { pathToFileURL } from "node:url";
 const apiDir = process.argv[2];
+// trips.optimizer.js was removed in fdc4ffc (2026-12-16): point apiDir at a checkout from before it, e.g. ed7d97c.
 const { optimizeTripRoute } = await import(pathToFileURL(path.join(apiDir, "src/modules/trips/trips.optimizer.js")));
 const { getDbPool } = await import(pathToFileURL(path.join(apiDir, "src/database/mysql.js")));
 const ret = await optimizeTripRoute(900001, 899999);

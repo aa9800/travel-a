@@ -441,3 +441,37 @@ test("without a saved scheduler result the detail names no lodging to return to"
   assert.equal(detail.tripConfig.startPoint.kind, "lodging");
   assert.equal(detail.tripConfig.endPoint, null);
 });
+
+test("a reservation the scheduler could not apply keeps its stored time", async (t) => {
+  // 08:30 is before the 10:00 day start, so the scheduler ignores it (and says so); a time-locked
+  // lodging is a night stop, not a timed visit. Neither stored time may be overwritten (2026-12-16).
+  const { calls } = setUp(t, {
+    stops: [
+      makeStop(201, DAYS[0], { day_locked: 1, time_locked: 1, arrival_time: "08:30:00", leave_time: "09:00:00" }),
+      makeStop(202, DAYS[0], { day_locked: 1 }),
+      makeStop(203, DAYS[0], { category_key: "lodging", day_locked: 1, time_locked: 1, arrival_time: "15:00:00", leave_time: "15:00:00" }),
+    ],
+  });
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  const update = (id) => calls.find(({ sql, params }) => /stop_order = \?/.test(sql) && params.at(-1) === id);
+  for (const id of [201, 203]) {
+    assert.ok(update(id), `stop ${id} is saved`);
+    assert.doesNotMatch(update(id).sql, /arrival_time = \?|leave_time = \?/, `stop ${id} keeps its time`);
+  }
+  assert.match(update(202).sql, /arrival_time = \?/);
+  const payload = analysisPayload(calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql)));
+  assert.ok(payload.warnings.some(({ noteKind, stopId }) => noteKind === "fixed_time_ignored" && stopId === "201"));
+});
+
+test("a stop at (0,0) is kept out of the route and the distance (moved from the legacy optimizer tests)", async (t) => {
+  const { calls } = setUp(t, {
+    stops: [makeStop(201), makeStop(202, DAYS[0], { lat: 0, lng: 0 })],
+  });
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  const analysis = calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql));
+  // Only start → 201 (about 0.1 km) counts; a (0,0) leg would add thousands of kilometres.
+  assert.ok(analysis.params[2] > 0 && analysis.params[2] < 1, `distance ${analysis.params[2]}`);
+  const payload = analysisPayload(analysis);
+  assert.deepEqual(payload.warnings.find(({ kind }) => kind === "unscheduled")?.stopIds, ["202"]);
+  assert.ok(Object.values(payload.routeSegmentsByDay).flat().every(({ id }) => !id.includes("202")));
+});

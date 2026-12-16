@@ -118,6 +118,10 @@ async function buildRealisticPlan(
     }
   }
 
+  // Reservations outside the day window (or on a missing day) are ignored by the scheduler, which says so.
+  const ignoredReservationIds = new Set(scheduled.notes
+    .filter(({ kind }) => kind === "fixed_time_ignored")
+    .map(({ stopId }) => String(stopId)));
   let dayStartAnchor = startPoint;
   let previousIndex = matrixIndexById.get("start");
   const segmentCache = new Map();
@@ -132,10 +136,14 @@ async function buildRealisticPlan(
       const currentIndex = matrixIndexById.get(visit.id);
       const walkKm = matrix.walkKm[previousIndex]?.[currentIndex];
       previousIndex = currentIndex;
+      const stop = stopsById.get(visit.id);
       return {
         ...visit,
-        stop: stopsById.get(visit.id),
+        stop,
         mode: walkKm === visit.kmFromPrev ? "walk" : transportType,
+        // A reservation the scheduler did not apply keeps the time the user saved.
+        keepStoredTime: normalizeTimeLocked(stop.time_locked) === 1 &&
+          (isLodgingStop(stop) || ignoredReservationIds.has(visit.id)),
       };
     });
     const orderedNodes = day.visits.map(({ stop }) => stop);

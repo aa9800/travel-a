@@ -4,6 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 const [apiDir, outFile] = process.argv.slice(2);
 const meta = JSON.parse(fs.readFileSync(new URL("./trips.meta.json", import.meta.url)));
+// trips.optimizer.js was removed in fdc4ffc (2026-12-16): point apiDir at a checkout from before it, e.g. ed7d97c.
 const { optimizeTripRoute } = await import(pathToFileURL(path.join(apiDir, "src/modules/trips/trips.optimizer.js")));
 const { getDbPool } = await import(pathToFileURL(path.join(apiDir, "src/database/mysql.js")));
 const pool = getDbPool();
