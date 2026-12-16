@@ -1,0 +1,360 @@
+{
+ "gate": {
+  "planned": 306,
+  "valid": 306,
+  "invalidOld": 0,
+  "invalidNew": 0,
+  "ok": true
+ },
+ "invalid": {
+  "old": [],
+  "new": [],
+  "new2": []
+ },
+ "controls": {
+  "aa": {
+   "compared": 306,
+   "mismatch": 0,
+   "new2Invalid": 0
+  },
+  "aaOk": true,
+  "randomInput": {
+   "n": 153,
+   "oldLongerThanInput": 0,
+   "newLongerThanInput": 0
+  },
+  "arrangedInput": {
+   "n": 153,
+   "oldLongerThanInput": 59,
+   "newLongerThanInput": 0
+  },
+  "randomPerVersion": {
+   "planned": 153,
+   "oldLonger": 0,
+   "newLonger": 0
+  },
+  "randomInputCheckOk": true
+ },
+ "A1": {
+  "medianRel": 0,
+  "oneSided95Upper": 0,
+  "ci95": [
+   0,
+   0
+  ],
+  "wilcoxonOnRel": {
+   "n": 179,
+   "Wplus": 3709,
+   "p": 1.936806254127789e-10,
+   "exact": false
+  },
+  "conditions": {
+   "medianAtMostMinus3pct": false,
+   "upperBelow0": false,
+   "wilcoxonP": true
+  },
+  "pass": false
+ },
+ "A2": {
+  "shareWithin1pctOfPlanned": 0.8496732026143791,
+  "p95RelPlanned": 0.14125460699418638,
+  "maxRelValid": 0.6629838258479528,
+  "pass": false
+ },
+ "A3": {
+  "n": 198,
+  "medianDiff": 0,
+  "worseShare": 0,
+  "betterShare": 0.4696969696969697,
+  "pass": true
+ },
+ "sensitivityBySet": {
+  "sets": 51,
+  "medianOfSetMedians": 0,
+  "ci95": [
+   -0.032405237031181054,
+   0
+  ],
+  "oneSided95Upper": 0,
+  "wilcoxonOnSetMeanRel": {
+   "n": 37,
+   "Wplus": 176,
+   "p": 0.004144118362726395,
+   "exact": false
+  },
+  "meanOfSetMeans": -0.03485623319619742
+ },
+ "wtl": {
+  "newShorter": 131,
+  "tie": 127,
+  "newLonger": 48
+ },
+ "kept": {
+  "newKeptInput": 66,
+  "newKeptInputRandom": 0,
+  "oldKeptInput": 31
+ },
+ "totalsKm": {
+  "input": 15300.731073101331,
+  "old": 7981.214019832722,
+  "new": 7599.247647033271
+ },
+ "runtimeMs": {
+  "old": {
+   "median": 3.8740865,
+   "p95": 5.57746
+  },
+  "new": {
+   "median": 3.7453525,
+   "p95": 5.250531
+  }
+ },
+ "byFactor": {
+  "days=1": {
+   "n": 108,
+   "medianRel": 0,
+   "meanRel": -0.0042202615080093285,
+   "newShorter": 8,
+   "newLonger": 5
+  },
+  "days=2": {
+   "n": 108,
+   "medianRel": 0,
+   "meanRel": 0.026443359423513096,
+   "newShorter": 39,
+   "newLonger": 37
+  },
+  "days=3": {
+   "n": 90,
+   "medianRel": -0.1505301679816936,
+   "meanRel": -0.1451789103656758,
+   "newShorter": 84,
+   "newLonger": 6
+  },
+  "input=arranged": {
+   "n": 153,
+   "medianRel": 0,
+   "meanRel": -0.07143401203906936,
+   "newShorter": 75,
+   "newLonger": 12
+  },
+  "input=random": {
+   "n": 153,
+   "medianRel": 0,
+   "meanRel": 0.0017215456466745378,
+   "newShorter": 56,
+   "newLonger": 36
+  },
+  "mode=car": {
+   "n": 102,
+   "medianRel": 0,
+   "meanRel": -0.037325396248235915,
+   "newShorter": 49,
+   "newLonger": 20
+  },
+  "mode=subway": {
+   "n": 102,
+   "medianRel": 0,
+   "meanRel": -0.03230460890958171,
+   "newShorter": 41,
+   "newLonger": 14
+  },
+  "mode=walk": {
+   "n": 102,
+   "medianRel": 0,
+   "meanRel": -0.034938694430774665,
+   "newShorter": 41,
+   "newLonger": 14
+  },
+  "start=false": {
+   "n": 156,
+   "medianRel": 0,
+   "meanRel": -0.0450128688054142,
+   "newShorter": 75,
+   "newLonger": 24
+  },
+  "start=true": {
+   "n": 150,
+   "medianRel": 0,
+   "meanRel": -0.024293332162611966,
+   "newShorter": 56,
+   "newLonger": 24
+  },
+  "stops=12": {
+   "n": 54,
+   "medianRel": 0,
+   "meanRel": -0.05057255003488959,
+   "newShorter": 22,
+   "newLonger": 10
+  },
+  "stops=16": {
+   "n": 54,
+   "medianRel": -0.007042920187710872,
+   "meanRel": -0.022089134995208953,
+   "newShorter": 27,
+   "newLonger": 10
+  },
+  "stops=20": {
+   "n": 54,
+   "medianRel": 0,
+   "meanRel": -0.03922316314610542,
+   "newShorter": 26,
+   "newLonger": 14
+  },
+  "stops=4": {
+   "n": 36,
+   "medianRel": 0,
+   "meanRel": -0.008296431884505736,
+   "newShorter": 8,
+   "newLonger": 3
+  },
+  "stops=6": {
+   "n": 54,
+   "medianRel": 0,
+   "meanRel": -0.045212538155989475,
+   "newShorter": 20,
+   "newLonger": 5
+  },
+  "stops=9": {
+   "n": 54,
+   "medianRel": -0.00592791798804311,
+   "meanRel": -0.03489031385658815,
+   "newShorter": 28,
+   "newLonger": 6
+  }
+ },
+ "byDaysStops6plus": {
+  "days=1": {
+   "n": 90,
+   "medianRel": 0,
+   "meanRel": 0.0004793858231021372,
+   "newShorter": 6,
+   "newLonger": 5
+  },
+  "days=2": {
+   "n": 90,
+   "medianRel": 0,
+   "meanRel": 0.029506904429304676,
+   "newShorter": 33,
+   "newLonger": 34
+  },
+  "days=3": {
+   "n": 90,
+   "medianRel": -0.1505301679816936,
+   "meanRel": -0.1451789103656758,
+   "newShorter": 84,
+   "newLonger": 6
+  }
+ },
+ "worst": [
+  {
+   "id": 800229,
+   "set": 39,
+   "stops": 16,
+   "days": 2,
+   "mode": "car",
+   "input": "random",
+   "rel": 0.6629838258479528,
+   "daysOld": [
+    12,
+    4
+   ],
+   "daysNew": [
+    7,
+    9
+   ]
+  },
+  {
+   "id": 800231,
+   "set": 39,
+   "stops": 16,
+   "days": 2,
+   "mode": "subway",
+   "input": "random",
+   "rel": 0.6480439010250978,
+   "daysOld": [
+    12,
+    4
+   ],
+   "daysNew": [
+    7,
+    9
+   ]
+  },
+  {
+   "id": 800233,
+   "set": 39,
+   "stops": 16,
+   "days": 2,
+   "mode": "walk",
+   "input": "random",
+   "rel": 0.6480439010250978,
+   "daysOld": [
+    12,
+    4
+   ],
+   "daysNew": [
+    7,
+    9
+   ]
+  },
+  {
+   "id": 800121,
+   "set": 21,
+   "stops": 9,
+   "days": 2,
+   "mode": "car",
+   "input": "random",
+   "rel": 0.4643893643809682,
+   "daysOld": [
+    8,
+    1
+   ],
+   "daysNew": [
+    3,
+    6
+   ]
+  },
+  {
+   "id": 800123,
+   "set": 21,
+   "stops": 9,
+   "days": 2,
+   "mode": "subway",
+   "input": "random",
+   "rel": 0.46046501269305423,
+   "daysOld": [
+    8,
+    1
+   ],
+   "daysNew": [
+    3,
+    6
+   ]
+  },
+  {
+   "id": 800125,
+   "set": 21,
+   "stops": 9,
+   "days": 2,
+   "mode": "walk",
+   "input": "random",
+   "rel": 0.46046501269305423,
+   "daysOld": [
+    8,
+    1
+   ],
+   "daysNew": [
+    3,
+    6
+   ]
+  }
+ ],
+ "balanceWithLonger": {
+  "n": 37,
+  "newMoreBalanced": 28,
+  "sameBalance": 9,
+  "sets": 10
+ },
+ "overallMeanRel": -0.03485623319619739
+}

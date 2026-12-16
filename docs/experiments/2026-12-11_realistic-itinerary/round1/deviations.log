@@ -1,0 +1,2 @@
+2026-12-11T16:11:01+09:00 deviation: run.mjs fixed (reserved word leave) after prepare, before any system output; freeze.sha256 line for run.mjs updated
+2026-12-11T16:11:53+09:00 deviation: leave alias renamed to leaveTime in run.mjs, stored-score.mjs and one test fixture; hashes of these three files updated; no system output existed

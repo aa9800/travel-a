@@ -1,0 +1,266 @@
+{
+ "64F5JuWBVis": {
+  "A": 63,
+  "B": 66,
+  "both": 62,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "로얄호텔 라운지",
+    "nameAt": 2220,
+    "quoteAt": 2220
+   },
+   {
+    "from": "B",
+    "name": "돈가스 거리",
+    "nameAt": 1609,
+    "quoteAt": 1601
+   },
+   {
+    "from": "B",
+    "name": "로얄호텔",
+    "nameAt": 2220,
+    "quoteAt": 2220
+   },
+   {
+    "from": "B",
+    "name": "명동",
+    "nameAt": 1770,
+    "quoteAt": 2297
+   },
+   {
+    "from": "B",
+    "name": "마포",
+    "nameAt": 94,
+    "quoteAt": 90
+   }
+  ],
+  "singleDropped": [],
+  "agreement": 0.961
+ },
+ "AgrgPlmfmyw": {
+  "A": 8,
+  "B": 10,
+  "both": 6,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "새로운 어린 왕자 전망대",
+    "nameAt": 5392,
+    "quoteAt": 5392
+   },
+   {
+    "from": "A",
+    "name": "울롱고",
+    "nameAt": 8763,
+    "quoteAt": 8763
+   },
+   {
+    "from": "B",
+    "name": "스카이 캡슐",
+    "nameAt": 942,
+    "quoteAt": 939
+   },
+   {
+    "from": "B",
+    "name": "비치 트레인",
+    "nameAt": 955,
+    "quoteAt": 939
+   },
+   {
+    "from": "B",
+    "name": "어린 왕자 전망대",
+    "nameAt": 5396,
+    "quoteAt": 5385
+   }
+  ],
+  "singleDropped": [
+   {
+    "from": "B",
+    "name": "Songdo cable car",
+    "nameAt": -1,
+    "quoteAt": -1
+   }
+  ],
+  "agreement": 0.667
+ },
+ "bGHQrPGEi5c": {
+  "A": 19,
+  "B": 15,
+  "both": 15,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "투티에",
+    "nameAt": 971,
+    "quoteAt": 964
+   },
+   {
+    "from": "A",
+    "name": "지하상가 1번 출구",
+    "nameAt": 1202,
+    "quoteAt": 1199
+   },
+   {
+    "from": "A",
+    "name": "조계사",
+    "nameAt": 1281,
+    "quoteAt": 1275
+   },
+   {
+    "from": "A",
+    "name": "명동",
+    "nameAt": 32,
+    "quoteAt": 22
+   }
+  ],
+  "singleDropped": [],
+  "agreement": 0.882
+ },
+ "FHymFD5HC9s": {
+  "A": 24,
+  "B": 23,
+  "both": 22,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "도쿄 모노레일",
+    "nameAt": 151,
+    "quoteAt": 151
+   },
+   {
+    "from": "A",
+    "name": "니니",
+    "nameAt": 2526,
+    "quoteAt": 2526
+   },
+   {
+    "from": "B",
+    "name": "니니로",
+    "nameAt": 2526,
+    "quoteAt": 2526
+   }
+  ],
+  "singleDropped": [],
+  "agreement": 0.936
+ },
+ "TLTEw_DzmlE": {
+  "A": 13,
+  "B": 13,
+  "both": 12,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "한국 전통 음악 박물관",
+    "nameAt": 3727,
+    "quoteAt": 3724
+   },
+   {
+    "from": "B",
+    "name": "세븐일레븐",
+    "nameAt": 3580,
+    "quoteAt": 3563
+   }
+  ],
+  "singleDropped": [],
+  "agreement": 0.923
+ },
+ "OQrux86ZnwY": {
+  "A": 9,
+  "B": 9,
+  "both": 9,
+  "singleKept": [],
+  "singleDropped": [],
+  "agreement": 1
+ },
+ "qixDTptkwvg": {
+  "A": 9,
+  "B": 8,
+  "both": 8,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "أونيتسوكا تايجر",
+    "nameAt": 2471,
+    "quoteAt": 2460
+   }
+  ],
+  "singleDropped": [],
+  "agreement": 0.941
+ },
+ "_N3stlPih4U": {
+  "A": 43,
+  "B": 42,
+  "both": 42,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "광안역",
+    "nameAt": 5123,
+    "quoteAt": 5123
+   }
+  ],
+  "singleDropped": [],
+  "agreement": 0.988
+ },
+ "nXgT5av9wXI": {
+  "A": 12,
+  "B": 17,
+  "both": 11,
+  "singleKept": [
+   {
+    "from": "A",
+    "name": "전포",
+    "nameAt": 11795,
+    "quoteAt": 11831
+   },
+   {
+    "from": "B",
+    "name": "광안리",
+    "nameAt": 8576,
+    "quoteAt": 8572
+   },
+   {
+    "from": "B",
+    "name": "이태원",
+    "nameAt": 6123,
+    "quoteAt": 6123
+   },
+   {
+    "from": "B",
+    "name": "해방촌",
+    "nameAt": 6127,
+    "quoteAt": 6123
+   },
+   {
+    "from": "B",
+    "name": "명동",
+    "nameAt": 8698,
+    "quoteAt": 8695
+   },
+   {
+    "from": "B",
+    "name": "고더샵",
+    "nameAt": 13197,
+    "quoteAt": 13189
+   }
+  ],
+  "singleDropped": [
+   {
+    "from": "B",
+    "name": "AtoZ",
+    "nameAt": -1,
+    "quoteAt": -1
+   }
+  ],
+  "agreement": 0.759
+ },
+ "_uaLI7-UzJg": {
+  "A": 26,
+  "B": 26,
+  "both": 26,
+  "singleKept": [],
+  "singleDropped": [],
+  "agreement": 1
+ }
+}

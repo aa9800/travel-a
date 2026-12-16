@@ -36,7 +36,7 @@ The hero is the **video → places → itinerary** pipeline. Route checking (dis
 ## Brand Commitments
 
 - Name: **TripFlow** (final report name). The old working name "Travel Master" is retired.
-- Origin: a team graduation project. The repository owner was team lead, responsible for overall planning and content/UX design.
+- Origin: the repository owner's personal graduation project (a friend helped a little).
 
 ## Evidence on Hand
 

@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/http";
 import { translate } from "@/i18n/LanguageProvider";
 import type { PlaceCategoryKey, PlaceProvider, PlannerStop, TravelRegion } from "@travel/shared";
 import { API_BASE_URL } from "./authApi";
+import type { StopTimeLock } from "./stopTimeLock";
 
 type PlannerInsight = {
   iconKey: "footprints" | "clock";
@@ -21,6 +22,8 @@ export type TripLocationPoint = {
   address: string;
   lat: number | null;
   lng: number | null;
+  /** Day 2 onward: the previous night's lodging, or the previous day's last stop when there is none. */
+  kind?: "lodging" | "carryOver";
 };
 
 export type TripListItem = {
@@ -66,14 +69,47 @@ export type PlannerRouteSegment = {
   }>;
 };
 
+export type MealSlot = "lunch" | "dinner";
+
+type BriefingNoteDetails = {
+  meal: { placeName: string; meal: MealSlot; time: string };
+  meal_missing: { count: number };
+  wait: { placeName: string; reason: MealSlot | "opening" | "reservation"; time: string; minutes: number };
+  closed_day: { placeName: string; closedWeekdays: readonly number[] };
+  walk: { km: number };
+  overtime: { endTime: string; minutes: number };
+  walk_over: { km: number; capKm: number; suggestTransit: boolean };
+  fixed_time_ignored: { placeName: string; time: string };
+};
+
+export type PlannerBriefingNote = {
+  [Kind in keyof BriefingNoteDetails]: {
+    kind: "briefing";
+    day: number;
+    stopId?: string;
+    message: string;
+    noteKind: Kind;
+    details?: BriefingNoteDetails[Kind];
+  };
+}[keyof BriefingNoteDetails];
+
+export type PlannerUnscheduled = {
+  kind: "unscheduled";
+  stopIds: string[];
+  stopNames?: string[];
+  message: string;
+};
+
 export type PlannerTripDetail = {
   trip: TripListItem;
   tripConfig: PlannerTripConfig;
   days: PlannerDay[];
   selectedDayNumber: number;
-  stops: PlannerStop[];
+  stops: Array<PlannerStop & StopTimeLock>;
   summary: PlannerSummary;
   insights: PlannerInsight[];
+  briefingNotes?: PlannerBriefingNote[];
+  unscheduled?: PlannerUnscheduled | null;
   routeSegments: PlannerRouteSegment[];
 };
 
@@ -89,10 +125,13 @@ export type TripPayload = {
   startPoint?: TripLocationPoint | null;
   endPoint?: TripLocationPoint | null;
   selectedDayNumber?: number;
+  stops?: Array<TripStopPayload & { id?: string }>;
 };
 
 export type TripStopPayload = {
   dayNumber: number;
+  dayLocked?: PlannerStop["dayLocked"];
+  timeLocked?: StopTimeLock["timeLocked"];
   name: string;
   categoryKey: PlaceCategoryKey;
   address?: string;

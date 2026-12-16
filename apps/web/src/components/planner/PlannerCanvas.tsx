@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlannerStop, TravelRegion } from "@travel/shared";
 import type { PlannerRouteSegment, TripLocationPoint } from "@/lib/tripsApi";
 import { getDayAccent } from "@/lib/dayAccent";
+import { formatDuration } from "@/lib/duration";
 import { loadGoogleMaps } from "@/lib/googleMaps";
 import { loadKakaoMaps } from "@/lib/kakaoMaps";
 import { getMapProvider } from "@/lib/travelRegion";
@@ -347,7 +348,7 @@ export function PlannerCanvas({
             mouseEvent.latLng,
             translate("planner.canvas.segmentTooltip", {
               label: segment.label,
-              minutes: segment.travelMinutes,
+              duration: formatDuration(segment.travelMinutes, lang),
               km: segment.distanceKm.toFixed(1),
             }),
             1.5,
@@ -464,7 +465,7 @@ export function PlannerCanvas({
             createTooltipHtml(
               translate("planner.canvas.segmentTooltip", {
                 label: segment.label,
-                minutes: segment.travelMinutes,
+                duration: formatDuration(segment.travelMinutes, lang),
                 km: segment.distanceKm.toFixed(1),
               }),
             ),
@@ -521,7 +522,7 @@ export function PlannerCanvas({
           </div>
           <div>
             <span>{t("planner.canvas.travelTime")}</span>
-            <strong>{t("planner.canvas.minutes", { minutes: summary.totalTravelMinutes })}</strong>
+            <strong>{formatDuration(summary.totalTravelMinutes, lang)}</strong>
           </div>
         </div>
       ) : null}

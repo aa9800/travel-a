@@ -1,0 +1,11 @@
+{
+  "hash": "3e7c833bfbc2f73765435abd55a47b86a77aafa63ce1bef78a17fb8aa38dfd46",
+  "rows": 10712,
+  "poolHash": "91a88233767e8842a82d4845ef07be3491fc518f3c726012b0693ea0f33f2554",
+  "systemSha": "cff1777785bcecc0482a77cc148ce56404ff10e8",
+  "tripsSha256": "8094ee70e0ce7da86860789320824421417d0fe1aaa14238fc07a7e19ddc43c0",
+  "osrm": {
+    "date": "2026-12-11",
+    "pbfSha256": "67b1ae40f922426f1d5222e14e70bbc4077ea638c81f56ae6a083dfca4dc2eb5"
+  }
+}

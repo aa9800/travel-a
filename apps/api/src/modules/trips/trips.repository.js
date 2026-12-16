@@ -1,6 +1,8 @@
 import { addDaysToDate, toDateOnly, todayLocal } from "../../lib/dateOnly.js";
 import { getDbPool } from "../../database/mysql.js";
 import { toSafeHttpUrl, toStorableHttpUrl } from "../../lib/safeUrl.js";
+import { mapPositionForIndex, normalizeDayLocked, normalizeTimeLocked, parseJsonValue, resolveStopLocks } from "./tripRouteInputs.js";
+import { getAnalysisWarnings, getLatestTripAnalysis } from "./tripOptimizationStore.js";
 
 const CATEGORY_LABELS = {
   restaurant: "restaurant",
@@ -16,16 +18,6 @@ const CATEGORY_LABELS = {
 const CATEGORY_KEYS = new Set(Object.keys(CATEGORY_LABELS));
 const MAX_INT32 = 2147483647;
 
-const MAP_POSITIONS = [
-  { x: 18, y: 52 },
-  { x: 56, y: 32 },
-  { x: 50, y: 56 },
-  { x: 63, y: 76 },
-  { x: 30, y: 28 },
-  { x: 72, y: 46 },
-  { x: 42, y: 72 },
-];
-
 function createId() {
   const suffix = Math.floor(Math.random() * 1000)
     .toString()
@@ -36,22 +28,6 @@ function createId() {
 
 function addDays(baseDate, offset) {
   return addDaysToDate(baseDate, offset);
-}
-
-function parseJsonValue(value, fallback) {
-  if (!value) {
-    return fallback;
-  }
-
-  if (typeof value === "object") {
-    return value;
-  }
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
 }
 
 function normalizeTags(tags) {
@@ -83,9 +59,9 @@ function normalizeDays(days) {
   return Math.max(1, Math.min(14, Math.floor(numericDays)));
 }
 
-function normalizeDate(value) {
+function normalizeDate(value, fallback = todayLocal()) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return todayLocal();
+    return fallback;
   }
 
   return value;
@@ -190,29 +166,57 @@ function normalizeLocationPoint(value) {
   };
 }
 
-async function getSelectedDayStartPoint(connection, tripId, selectedDayNumber, fallbackStartPoint) {
+async function getSelectedDayStartPoint(
+  connection,
+  tripId,
+  selectedDayNumber,
+  fallbackStartPoint,
+  warnings,
+) {
   if (selectedDayNumber <= 1) {
     return normalizeLocationPoint(fallbackStartPoint);
   }
 
+  const unscheduledIds = warnings
+    .filter((warning) => warning?.kind === "unscheduled" && Array.isArray(warning.stopIds))
+    .flatMap((warning) => warning.stopIds.map(String))
+    .filter((id) => /^\d+$/.test(id));
+  const excludeUnscheduled = unscheduledIds.length > 0
+    ? `AND ts.id NOT IN (${unscheduledIds.map(() => "?").join(", ")})`
+    : "";
   const [rows] = await connection.execute(
     `
       SELECT
         p.name,
         p.address,
         p.lat,
-        p.lng
+        p.lng,
+        ts.category_key
       FROM trip_stops ts
       INNER JOIN trip_days td ON td.id = ts.trip_day_id
       INNER JOIN places p ON p.id = ts.place_id
       WHERE td.trip_id = ? AND td.day_number < ?
-      ORDER BY td.day_number DESC, ts.stop_order DESC, ts.id DESC
+      ${excludeUnscheduled}
+      ORDER BY (ts.category_key = 'lodging') DESC, td.day_number DESC, ts.stop_order DESC, ts.id DESC
       LIMIT 1
     `,
-    [tripId, selectedDayNumber],
+    [tripId, selectedDayNumber, ...unscheduledIds],
   );
 
-  return normalizeLocationPoint(rows[0] ?? null) ?? normalizeLocationPoint(fallbackStartPoint);
+  // The latest lodging before this day is where the night was spent; without one the day goes
+  // on from where the previous day ended (same rule as the scheduler).
+  const previous = normalizeLocationPoint(rows[0] ?? null);
+  if (!previous) return normalizeLocationPoint(fallbackStartPoint);
+  return { ...previous, kind: rows[0].category_key === "lodging" ? "lodging" : "carryOver" };
+}
+
+// The scheduler walks a day back to the night's lodging. A day with its own lodging shows it as its
+// last stop and the last day goes nowhere, so only a middle day that carries the previous night's
+// lodging (its start point) needs to say where it ends.
+function getSelectedDayEndPoint(startPoint, stopRows, selectedDayNumber, dayCount) {
+  if (startPoint?.kind !== "lodging" || selectedDayNumber >= dayCount) return null;
+  if (stopRows.length === 0 || stopRows.some((stop) => stop.category_key === "lodging")) return null;
+  return startPoint;
 }
 
 function buildThemeJson({
@@ -265,12 +269,15 @@ function mapStop(row) {
     providerUrl: toSafeHttpUrl(row.provider_url) ?? undefined,
     openingHours: parseJsonValue(row.opening_hours_json, []),
     time: String(row.arrival_time).slice(0, 5),
+    departureTime: row.leave_time == null ? undefined : String(row.leave_time).slice(0, 5),
     congestion: row.congestion_score,
     stayMinutes: row.stay_minutes,
     travelMinutes: row.travel_minutes_from_prev,
     transportType: row.transport_type,
     stopOrder: row.stop_order,
     dayNumber: row.day_number,
+    dayLocked: normalizeDayLocked(row.day_locked) || normalizeTimeLocked(row.time_locked),
+    timeLocked: normalizeTimeLocked(row.time_locked),
     distanceKm: Number(row.distance_km_from_prev),
     forked: Boolean(row.is_forked),
     position: {
@@ -345,13 +352,10 @@ function toMinimalInsight(iconKey) {
   };
 }
 
-function buildInsights(stopRows, summary, analysisRow) {
-  const savedPayload = parseJsonValue(analysisRow?.warning_json, []);
-  const savedWarnings = Array.isArray(savedPayload)
-    ? savedPayload
-    : Array.isArray(savedPayload.warnings)
-      ? savedPayload.warnings
-      : [];
+function buildInsights(stopRows, summary, warnings) {
+  const savedWarnings = warnings.filter(
+    (warning) => warning?.kind !== "briefing" && warning?.kind !== "unscheduled",
+  );
 
   if (savedWarnings.length > 0) {
     const warning = savedWarnings.find((item) => item?.iconKey === "clock") ?? savedWarnings[0];
@@ -397,38 +401,7 @@ function getRouteSegmentsForDay(analysisRow, dayNumber) {
     }));
 }
 
-async function getLatestTripAnalysis(connection, tripId) {
-  const [analysisIdRows] = await connection.execute(
-    `
-      SELECT id
-      FROM trip_analyses
-      WHERE trip_id = ?
-      ORDER BY analyzed_at DESC
-      LIMIT 1
-    `,
-    [Number(tripId)],
-  );
-
-  const latestAnalysisId = analysisIdRows[0]?.id;
-
-  if (!latestAnalysisId) {
-    return null;
-  }
-
-  const [analysisRows] = await connection.execute(
-    `
-      SELECT total_distance_km, total_travel_minutes, optimization_score, warning_json
-      FROM trip_analyses
-      WHERE id = ?
-      LIMIT 1
-    `,
-    [latestAnalysisId],
-  );
-
-  return analysisRows[0] ?? null;
-}
-
-async function getOwnedTrip(connection, userId, tripId) {
+async function getOwnedTrip(connection, userId, tripId, { lock = false } = {}) {
   const [rows] = await connection.execute(
     `
       SELECT
@@ -444,7 +417,7 @@ async function getOwnedTrip(connection, userId, tripId) {
         featured_saved
       FROM trips
       WHERE id = ? AND user_id = ?
-      LIMIT 1
+      LIMIT 1 ${lock ? "FOR UPDATE" : ""}
     `,
     [tripId, userId],
   );
@@ -506,10 +479,7 @@ async function syncStopPositions(connection, tripDayId) {
   );
 
   for (const [index, row] of rows.entries()) {
-    const position = MAP_POSITIONS[index] ?? {
-      x: 24 + (index % 4) * 14,
-      y: 28 + Math.floor(index / 4) * 18,
-    };
+    const position = mapPositionForIndex(index);
 
     await connection.execute(
       `
@@ -555,10 +525,13 @@ async function syncTripDays(connection, tripId, startDate, days) {
   );
 
   const existingByDay = new Map(rows.map((row) => [row.day_number, row]));
+  const dayIds = [];
 
   for (let dayNumber = 1; dayNumber <= days; dayNumber += 1) {
     const currentDate = addDays(startDate, dayNumber - 1);
     const existing = existingByDay.get(dayNumber);
+    const dayId = existing?.id ?? createId();
+    dayIds.push(dayId);
 
     if (existing) {
       await connection.execute(
@@ -567,7 +540,7 @@ async function syncTripDays(connection, tripId, startDate, days) {
           SET date = ?, title = ?
           WHERE id = ?
         `,
-        [currentDate, `${dayNumber}일차 일정`, existing.id],
+        [currentDate, `${dayNumber}일차 일정`, dayId],
       );
       continue;
     }
@@ -577,7 +550,7 @@ async function syncTripDays(connection, tripId, startDate, days) {
         INSERT INTO trip_days (id, trip_id, day_number, date, title, notes)
         VALUES (?, ?, ?, ?, ?, NULL)
       `,
-      [createId(), tripId, dayNumber, currentDate, `${dayNumber}일차 일정`],
+      [dayId, tripId, dayNumber, currentDate, `${dayNumber}일차 일정`],
     );
   }
 
@@ -592,6 +565,61 @@ async function syncTripDays(connection, tripId, startDate, days) {
         WHERE id IN (${extraDayIds.map(() => "?").join(", ")})
       `,
       extraDayIds,
+    );
+  }
+
+  return dayIds;
+}
+
+function getStopList(stops) {
+  if (stops === undefined) return null;
+  if (Array.isArray(stops) && stops.every((stop) => stop && typeof stop === "object" && !Array.isArray(stop))) {
+    return stops;
+  }
+
+  const error = new Error("장소 목록 형식이 올바르지 않습니다.");
+  error.status = 400;
+  throw error;
+}
+
+async function removeTripStops(connection, tripId) {
+  const [places] = await connection.execute(
+    `
+      SELECT ts.id AS stopId, p.id, p.name, ts.category_key AS categoryKey,
+        p.address, p.lat, p.lng, p.provider, p.provider_place_id AS providerPlaceId,
+        p.phone, p.website_url AS websiteUrl, p.provider_url AS providerUrl,
+        p.opening_hours_json AS openingHours,
+        td.day_number AS dayNumber, ts.day_locked AS dayLocked, ts.time_locked AS timeLocked,
+        ts.arrival_time AS arrivalTime
+      FROM trip_stops ts
+      INNER JOIN trip_days td ON td.id = ts.trip_day_id
+      INNER JOIN places p ON p.id = ts.place_id
+      WHERE td.trip_id = ?
+    `,
+    [tripId],
+  );
+  await connection.execute(
+    `
+      DELETE ts FROM trip_stops ts
+      INNER JOIN trip_days td ON td.id = ts.trip_day_id
+      WHERE td.trip_id = ?
+    `,
+    [tripId],
+  );
+  return places;
+}
+
+async function insertTripStops(connection, dayIds, destination, stops, previousPlaces = []) {
+  const previousPlacesByStopId = new Map(previousPlaces.map((place) => [String(place.stopId), place]));
+  const counts = Array(dayIds.length).fill(0);
+  for (const stop of stops) {
+    const previousPlace = previousPlacesByStopId.get(String(stop.id));
+    // A stop sent without a day keeps the day it was saved on.
+    const dayIndex = normalizeInteger(stop.dayNumber ?? previousPlace?.dayNumber, { min: 1, max: dayIds.length }) - 1;
+    const stopOrder = ++counts[dayIndex];
+    await insertTripStop(
+      connection, dayIds[dayIndex], destination, stopOrder, stop, mapPositionForIndex(stopOrder - 1),
+      previousPlace,
     );
   }
 }
@@ -648,6 +676,7 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
         p.name,
         ts.stop_order,
         ts.arrival_time,
+        ts.leave_time,
         ts.transport_type,
         ts.travel_minutes_from_prev,
         ts.distance_km_from_prev,
@@ -658,6 +687,8 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
         ts.map_x,
         ts.map_y,
         ts.is_forked,
+        ts.day_locked,
+        ts.time_locked,
         p.address,
         p.lat,
         p.lng,
@@ -676,16 +707,18 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
     [tripIdNumber, selectedDayNumber],
   );
 
-  const analysis = await getLatestTripAnalysis(db, tripIdNumber);
+  const analysis = trip.status === "draft" ? null : await getLatestTripAnalysis(db, tripIdNumber);
 
   const summary = buildSummary(stopRows, analysis);
-  const insights = buildInsights(stopRows, summary, analysis);
+  const warnings = getAnalysisWarnings(analysis);
+  const insights = buildInsights(stopRows, summary, warnings);
   const theme = parseJsonValue(trip.theme_json, {});
   const effectiveStartPoint = await getSelectedDayStartPoint(
     db,
     tripIdNumber,
     selectedDayNumber,
     theme.startPoint,
+    warnings,
   );
 
   const tripStartDate = toDateOnly(trip.start_date);
@@ -712,7 +745,7 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
       tags: normalizeTags(theme.tags),
       travelRegion: normalizeTravelRegion(theme.travelRegion),
       startPoint: effectiveStartPoint,
-      endPoint: null,
+      endPoint: getSelectedDayEndPoint(effectiveStartPoint, stopRows, selectedDayNumber, dayRows.length),
     },
     days: dayRows.map((row) => ({
       id: String(row.id),
@@ -723,11 +756,18 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
     stops: stopRows.map(mapStop),
     summary,
     insights,
+    briefingNotes: warnings.filter((warning) =>
+      warning?.kind === "briefing" && Number(warning.day) === selectedDayNumber,
+    ),
+    unscheduled: warnings.find((warning) =>
+      warning?.kind === "unscheduled" && Array.isArray(warning.stopIds),
+    ) ?? null,
     routeSegments: getRouteSegmentsForDay(analysis, selectedDayNumber),
   };
 }
 
 export async function createTrip(userId, payload) {
+  const stops = getStopList(payload.stops) ?? [];
   const db = getDbPool();
   const connection = await db.getConnection();
 
@@ -778,7 +818,7 @@ export async function createTrip(userId, payload) {
           lunchTime,
           dinnerTime,
           tags,
-          placeCount: 0,
+          placeCount: stops.length,
           travelRegion,
           startPoint,
           endPoint,
@@ -786,7 +826,8 @@ export async function createTrip(userId, payload) {
       ],
     );
 
-    await syncTripDays(connection, tripId, startDate, days);
+    const dayIds = await syncTripDays(connection, tripId, startDate, days);
+    await insertTripStops(connection, dayIds, destination, stops);
     await connection.commit();
 
     return tripId;
@@ -799,20 +840,23 @@ export async function createTrip(userId, payload) {
 }
 
 export async function updateTrip(userId, tripId, payload) {
+  const stops = getStopList(payload.stops);
   const db = getDbPool();
   const connection = await db.getConnection();
   const tripIdNumber = Number(tripId);
 
   try {
-    const trip = await getOwnedTrip(connection, userId, tripIdNumber);
+    await connection.beginTransaction();
+    const trip = await getOwnedTrip(connection, userId, tripIdNumber, { lock: true });
     if (!trip) {
+      await connection.rollback();
       return false;
     }
 
     const currentTheme = parseJsonValue(trip.theme_json, {});
     const title = String(payload.title ?? trip.title).trim() || trip.title;
     const destination = String(payload.destination ?? trip.destination).trim() || trip.destination;
-    const startDate = normalizeDate(payload.startDate ?? toDateOnly(trip.start_date));
+    const startDate = normalizeDate(payload.startDate, toDateOnly(trip.start_date));
     const days = normalizeDays(payload.days ?? trip.days);
     const lunchTime = normalizeTime(payload.lunchTime ?? currentTheme.lunchTime, "12:00");
     const dinnerTime = normalizeTime(payload.dinnerTime ?? currentTheme.dinnerTime, "18:30");
@@ -821,17 +865,9 @@ export async function updateTrip(userId, tripId, payload) {
     const startPoint = normalizeLocationPoint(payload.startPoint ?? currentTheme.startPoint);
     const endPoint = null;
 
-    const [stopCountRows] = await connection.execute(
-      `
-        SELECT COUNT(*) AS stop_count
-        FROM trip_stops ts
-        INNER JOIN trip_days td ON td.id = ts.trip_day_id
-        WHERE td.trip_id = ?
-      `,
-      [tripIdNumber],
-    );
-
-    await connection.beginTransaction();
+    const previousPlaces = stops ? await removeTripStops(connection, tripIdNumber) : [];
+    const dayIds = await syncTripDays(connection, tripIdNumber, startDate, days);
+    const placeCount = stops ? stops.length : await countTripStops(connection, tripIdNumber);
 
     await connection.execute(
       `
@@ -842,7 +878,8 @@ export async function updateTrip(userId, tripId, payload) {
           start_date = ?,
           end_date = ?,
           days = ?,
-          theme_json = ?
+          theme_json = ?,
+          status = ?
         WHERE id = ? AND user_id = ?
       `,
       [
@@ -855,17 +892,23 @@ export async function updateTrip(userId, tripId, payload) {
           lunchTime,
           dinnerTime,
           tags,
-          placeCount: Number(stopCountRows[0]?.stop_count ?? 0),
+          placeCount,
           travelRegion,
           startPoint,
           endPoint,
         }),
+        stops ? "draft" : trip.status,
         tripIdNumber,
         userId,
       ],
     );
 
-    await syncTripDays(connection, tripIdNumber, startDate, days);
+    if (stops) {
+      await insertTripStops(connection, dayIds, destination, stops, previousPlaces);
+      for (const placeId of new Set(previousPlaces.map(({ id }) => id))) {
+        await cleanupUnusedPlace(connection, placeId);
+      }
+    }
     await connection.commit();
 
     return true;
@@ -875,6 +918,19 @@ export async function updateTrip(userId, tripId, payload) {
   } finally {
     connection.release();
   }
+}
+
+async function countTripStops(connection, tripId) {
+  const [rows] = await connection.execute(
+    `
+      SELECT COUNT(*) AS stop_count
+      FROM trip_stops ts
+      INNER JOIN trip_days td ON td.id = ts.trip_day_id
+      WHERE td.trip_id = ?
+    `,
+    [tripId],
+  );
+  return Number(rows[0]?.stop_count ?? 0);
 }
 
 export async function deleteTrip(userId, tripId) {
@@ -904,14 +960,149 @@ export async function setTripSaved(userId, tripId, isSaved = true) {
   return result.affectedRows > 0;
 }
 
+function normalizeTripStopPlace(payload) {
+  const openingHours = parseJsonValue(payload.openingHours, []);
+  return {
+    name: String(payload.name ?? "").trim(),
+    categoryKey: normalizeCategoryKey(payload.categoryKey),
+    address: typeof payload.address === "string" ? payload.address.trim().slice(0, 255) || null : null,
+    lat: normalizeDecimal(payload.lat ?? 0, { min: -90, max: 90, precision: 7 }),
+    lng: normalizeDecimal(payload.lng ?? 0, { min: -180, max: 180, precision: 7 }),
+    provider: normalizePlaceProvider(payload.provider),
+    providerPlaceId: typeof payload.providerPlaceId === "string" ? payload.providerPlaceId.trim().slice(0, 160) || null : null,
+    phone: typeof payload.phone === "string" ? payload.phone.trim().slice(0, 60) || null : null,
+    websiteUrl: toStorableHttpUrl(payload.websiteUrl),
+    providerUrl: toStorableHttpUrl(payload.providerUrl),
+    openingHours: Array.isArray(openingHours) ? openingHours.map((item) => String(item).trim()).filter(Boolean).slice(0, 14) : [],
+  };
+}
+
+async function insertTripStop(
+  connection, tripDayId, destination, stopOrder, payload, position = { x: 0, y: 0 }, previousPlace,
+) {
+  const place = normalizeTripStopPlace(payload);
+  const { name, categoryKey, address, lat, lng, provider, providerPlaceId, phone, websiteUrl, providerUrl, openingHours } = place;
+  if (!name) {
+    const error = new Error("장소 이름을 입력해주세요.");
+    error.status = 400;
+    throw error;
+  }
+
+  const matchesPreviousPlace = previousPlace &&
+    JSON.stringify(normalizeTripStopPlace(previousPlace)) === JSON.stringify(place);
+  const placeId = matchesPreviousPlace ? previousPlace.id : createId();
+  const stopId = createId();
+  const categoryLabel = CATEGORY_LABELS[categoryKey];
+  const time = normalizeTime(payload.time ?? previousPlace?.arrivalTime?.toString().slice(0, 5), "10:00");
+  const locks = resolveStopLocks(payload, previousPlace);
+  const stayMinutes = normalizeInteger(payload.stayMinutes, { min: 0, max: 1440 });
+  const travelMinutes = normalizeInteger(payload.travelMinutes, { min: 0, max: 720 });
+  const congestion = 0;
+  const distanceKm = normalizeDecimal(payload.distanceKm, { min: 0, max: 999 });
+  const transportType = normalizeTransportType(payload.transportType);
+
+  if (!matchesPreviousPlace) await connection.execute(
+    `
+      INSERT INTO places (
+        id,
+        name,
+        category,
+        category_key,
+        address,
+        lat,
+        lng,
+        region,
+        provider,
+        provider_place_id,
+        phone,
+        website_url,
+        provider_url,
+        opening_hours_json,
+        raw_payload_json,
+        last_synced_at,
+        source_type,
+        thumbnail_url
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NOW(), 'user', NULL)
+    `,
+    [
+      placeId,
+      name,
+      categoryLabel,
+      categoryKey,
+      address,
+      lat,
+      lng,
+      destination,
+      provider,
+      providerPlaceId,
+      phone,
+      websiteUrl,
+      providerUrl,
+      openingHours.length > 0 ? JSON.stringify(openingHours) : null,
+    ],
+  );
+
+  await connection.execute(
+    `
+      INSERT INTO trip_stops (
+        id,
+        trip_day_id,
+        place_id,
+        stop_order,
+        arrival_time,
+        leave_time,
+        transport_type,
+        travel_minutes_from_prev,
+        distance_km_from_prev,
+        congestion_score,
+        memo,
+        category_label,
+        category_key,
+        stay_minutes,
+        map_x,
+        map_y,
+        is_forked,
+        day_locked,
+        time_locked
+      )
+      VALUES (?, ?, ?, ?, ?, ADDTIME(?, SEC_TO_TIME(? * 60)), ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    [
+      stopId,
+      tripDayId,
+      placeId,
+      stopOrder,
+      `${time}:00`,
+      `${time}:00`,
+      stayMinutes,
+      transportType,
+      travelMinutes,
+      distanceKm,
+      congestion,
+      categoryLabel,
+      categoryKey,
+      stayMinutes,
+      position.x,
+      position.y,
+      Boolean(payload.forked),
+      locks.dayLocked,
+      locks.timeLocked,
+    ],
+  );
+  return stopId;
+}
+
 export async function createTripStop(userId, tripId, payload) {
   const db = getDbPool();
   const connection = await db.getConnection();
   const tripIdNumber = Number(tripId);
 
   try {
-    const trip = await getOwnedTrip(connection, userId, tripIdNumber);
+    await connection.beginTransaction();
+    const trip = await getOwnedTrip(connection, userId, tripIdNumber, { lock: true });
     if (!trip) {
+      await connection.rollback();
       return null;
     }
 
@@ -928,6 +1119,7 @@ export async function createTripStop(userId, tripId, payload) {
 
     const tripDay = dayRows[0];
     if (!tripDay) {
+      await connection.rollback();
       return null;
     }
 
@@ -953,150 +1145,10 @@ export async function createTripStop(userId, tripId, payload) {
         })
       : maxOrder + 1;
 
-    const name = String(payload.name ?? "").trim();
-    if (!name) {
-      const error = new Error("장소 이름을 입력해주세요.");
-      error.status = 400;
-      throw error;
-    }
-
-    const placeId = createId();
-    const stopId = createId();
-    const categoryKey = normalizeCategoryKey(payload.categoryKey);
-    const categoryLabel = CATEGORY_LABELS[categoryKey];
-    const address = typeof payload.address === "string" ? payload.address.trim().slice(0, 255) : null;
-    const provider = normalizePlaceProvider(payload.provider);
-    const providerPlaceId =
-      typeof payload.providerPlaceId === "string" && payload.providerPlaceId.trim()
-        ? payload.providerPlaceId.trim().slice(0, 160)
-        : null;
-    const phone =
-      typeof payload.phone === "string" && payload.phone.trim()
-        ? payload.phone.trim().slice(0, 60)
-        : null;
-    const websiteUrl = toStorableHttpUrl(payload.websiteUrl);
-    const providerUrl = toStorableHttpUrl(payload.providerUrl);
-    const openingHoursJson =
-      Array.isArray(payload.openingHours) && payload.openingHours.length > 0
-        ? JSON.stringify(
-            payload.openingHours
-              .map((item) => String(item).trim())
-              .filter(Boolean)
-              .slice(0, 14),
-          )
-        : null;
-    const lat =
-      payload.lat === null || payload.lat === undefined
-        ? 0
-        : normalizeDecimal(payload.lat, { min: -90, max: 90, precision: 7 });
-    const lng =
-      payload.lng === null || payload.lng === undefined
-        ? 0
-        : normalizeDecimal(payload.lng, { min: -180, max: 180, precision: 7 });
-    const time = normalizeTime(payload.time, "10:00");
-    const stayMinutes = normalizeInteger(payload.stayMinutes, { min: 0, max: 1440 });
-    const travelMinutes = normalizeInteger(payload.travelMinutes, { min: 0, max: 720 });
-    const congestion = 0;
-    const distanceKm = normalizeDecimal(payload.distanceKm, { min: 0, max: 999 });
-    const transportType = normalizeTransportType(payload.transportType);
-    const [countRows] = await connection.execute(
-      `
-        SELECT COUNT(*) AS stop_count
-        FROM trip_stops ts
-        INNER JOIN trip_days td ON td.id = ts.trip_day_id
-        WHERE td.trip_id = ?
-      `,
-      [tripIdNumber],
-    );
-
-    await connection.beginTransaction();
-
-    await connection.execute(
-      `
-        INSERT INTO places (
-          id,
-          name,
-          category,
-          category_key,
-          address,
-          lat,
-          lng,
-          region,
-          provider,
-          provider_place_id,
-          phone,
-          website_url,
-          provider_url,
-          opening_hours_json,
-          raw_payload_json,
-          last_synced_at,
-          source_type,
-          thumbnail_url
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NOW(), 'user', NULL)
-      `,
-      [
-        placeId,
-        name,
-        categoryLabel,
-        categoryKey,
-        address,
-        lat,
-        lng,
-        trip.destination,
-        provider,
-        providerPlaceId,
-        phone,
-        websiteUrl,
-        providerUrl,
-        openingHoursJson,
-      ],
-    );
-
-    await connection.execute(
-      `
-        INSERT INTO trip_stops (
-          id,
-          trip_day_id,
-          place_id,
-          stop_order,
-          arrival_time,
-          leave_time,
-          transport_type,
-          travel_minutes_from_prev,
-          distance_km_from_prev,
-          congestion_score,
-          memo,
-          category_label,
-          category_key,
-          stay_minutes,
-          map_x,
-          map_y,
-          is_forked
-        )
-        VALUES (?, ?, ?, ?, ?, ADDTIME(?, SEC_TO_TIME(? * 60)), ?, ?, ?, ?, NULL, ?, ?, ?, 0, 0, ?)
-      `,
-      [
-        stopId,
-        tripDay.id,
-        placeId,
-        stopOrder,
-        `${time}:00`,
-        `${time}:00`,
-        stayMinutes,
-        transportType,
-        travelMinutes,
-        distanceKm,
-        congestion,
-        categoryLabel,
-        categoryKey,
-        stayMinutes,
-        Boolean(payload.forked),
-      ],
-    );
-
+    const stopId = await insertTripStop(connection, tripDay.id, trip.destination, stopOrder, payload);
     await normalizeStopOrders(connection, tripDay.id);
     await syncStopPositions(connection, tripDay.id);
+    const placeCount = await countTripStops(connection, tripIdNumber);
 
     await connection.execute(
       `
@@ -1107,7 +1159,7 @@ export async function createTripStop(userId, tripId, payload) {
       [
         buildThemeJson({
           ...parseJsonValue(trip.theme_json, {}),
-          placeCount: Number(countRows[0]?.stop_count ?? 0) + 1,
+          placeCount,
         }),
         tripIdNumber,
       ],
@@ -1130,8 +1182,10 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
   const stopIdNumber = Number(stopId);
 
   try {
-    const trip = await getOwnedTrip(connection, userId, tripIdNumber);
+    await connection.beginTransaction();
+    const trip = await getOwnedTrip(connection, userId, tripIdNumber, { lock: true });
     if (!trip) {
+      await connection.rollback();
       return false;
     }
 
@@ -1150,6 +1204,8 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
           ts.category_key,
           ts.stay_minutes,
           ts.is_forked,
+          ts.day_locked,
+          ts.time_locked,
           p.name,
           p.address,
           p.lat,
@@ -1171,6 +1227,7 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
 
     const stop = rows[0];
     if (!stop) {
+      await connection.rollback();
       return false;
     }
 
@@ -1234,6 +1291,7 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         ? Number(stop.lng ?? 0)
         : normalizeDecimal(payload.lng, { min: -180, max: 180, precision: 7 });
     const time = normalizeTime(payload.time ?? String(stop.arrival_time).slice(0, 5), "10:00");
+    const locks = resolveStopLocks(payload, { dayLocked: stop.day_locked, timeLocked: stop.time_locked });
     const stayMinutes = normalizeInteger(payload.stayMinutes ?? stop.stay_minutes, {
       min: 0,
       max: 1440,
@@ -1310,8 +1368,6 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
       !isSameDayUnchangedOrder &&
       requestedStopOrder !== currentStopOrder;
 
-    await connection.beginTransaction();
-
     await connection.execute(
       `
         UPDATE places
@@ -1365,7 +1421,9 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
           category_label = ?,
           category_key = ?,
           stay_minutes = ?,
-          is_forked = ?
+          is_forked = ?,
+          day_locked = ?,
+          time_locked = ?
         WHERE id = ?
       `,
       [
@@ -1382,6 +1440,8 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         categoryKey,
         stayMinutes,
         Boolean(payload.forked ?? stop.is_forked),
+        locks.dayLocked,
+        locks.timeLocked,
         stopIdNumber,
       ],
     );
@@ -1422,45 +1482,29 @@ export async function deleteTripStop(userId, tripId, stopId) {
   const stopIdNumber = Number(stopId);
 
   try {
+    await connection.beginTransaction();
+    const trip = await getOwnedTrip(connection, userId, tripIdNumber, { lock: true });
+    if (!trip) {
+      await connection.rollback();
+      return false;
+    }
+
     const [rows] = await connection.execute(
       `
         SELECT ts.trip_day_id, ts.place_id
         FROM trip_stops ts
         INNER JOIN trip_days td ON td.id = ts.trip_day_id
-        INNER JOIN trips t ON t.id = td.trip_id
-        WHERE ts.id = ? AND td.trip_id = ? AND t.user_id = ?
+        WHERE ts.id = ? AND td.trip_id = ?
         LIMIT 1
       `,
-      [stopIdNumber, tripIdNumber, userId],
+      [stopIdNumber, tripIdNumber],
     );
 
     const stop = rows[0];
     if (!stop) {
+      await connection.rollback();
       return false;
     }
-
-    const [tripRows] = await connection.execute(
-      `
-        SELECT theme_json
-        FROM trips
-        WHERE id = ?
-      `,
-      [tripIdNumber],
-    );
-
-    const theme = parseJsonValue(tripRows[0]?.theme_json, {});
-
-    const [countRows] = await connection.execute(
-      `
-        SELECT COUNT(*) AS stop_count
-        FROM trip_stops ts
-        INNER JOIN trip_days td ON td.id = ts.trip_day_id
-        WHERE td.trip_id = ?
-      `,
-      [tripIdNumber],
-    );
-
-    await connection.beginTransaction();
 
     await connection.execute(
       `
@@ -1473,6 +1517,7 @@ export async function deleteTripStop(userId, tripId, stopId) {
     await normalizeStopOrders(connection, stop.trip_day_id);
     await syncStopPositions(connection, stop.trip_day_id);
     await cleanupUnusedPlace(connection, stop.place_id);
+    const placeCount = await countTripStops(connection, tripIdNumber);
 
     await connection.execute(
       `
@@ -1482,8 +1527,8 @@ export async function deleteTripStop(userId, tripId, stopId) {
       `,
       [
         buildThemeJson({
-          ...theme,
-          placeCount: Math.max(0, Number(countRows[0]?.stop_count ?? 0) - 1),
+          ...parseJsonValue(trip.theme_json, {}),
+          placeCount,
         }),
         tripIdNumber,
       ],

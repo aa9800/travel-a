@@ -1,605 +1,22 @@
-import { getDbPool } from "../../database/mysql.js";
-import { env } from "../../config/env.js";
-import { consumeApiDailyQuota } from "../../lib/apiUsageCap.js";
+import { clamp, getTravelLeg, haversineDistanceKm, roundTo } from "../routing/travelEstimate.js";
+import { reorderWithFallback, runTripOptimization } from "./realisticPipeline.js";
+import {
+  DEFAULT_DAY_END_MINUTE,
+  DEFAULT_DAY_START_MINUTE,
+  getDominantTransportType,
+  hasValidCoordinates,
+  isFixedDayStop,
+  isLodgingStop,
+  parseTimeToMinutes,
+  splitDayStopsForRouting,
+  toRouteAnchor,
+} from "./tripRouteInputs.js";
+import { buildRouteSegments, getRouteMetrics } from "./tripRouteSegments.js";
 
-const MAP_POSITIONS = [
-  { x: 18, y: 52 },
-  { x: 56, y: 32 },
-  { x: 50, y: 56 },
-  { x: 63, y: 76 },
-  { x: 30, y: 28 },
-  { x: 72, y: 46 },
-  { x: 42, y: 72 },
-];
+export { getTravelLeg, haversineDistanceKm } from "../routing/travelEstimate.js";
 
 const WALK_CLUSTER_MAX_DISTANCE_KM = 0.7;
 const WALK_CLUSTER_MAX_STOPS = 4;
-const CAR_PARKING_PENALTY_MINUTES = 10;
-const KAKAO_DIRECTIONS_API_URL = "https://apis-navi.kakaomobility.com/v1/directions";
-const GOOGLE_ROUTES_API_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
-
-function createId() {
-  const suffix = Math.floor(Math.random() * 1000)
-    .toString()
-    .padStart(3, "0");
-
-  return Number(`${Date.now()}${suffix}`);
-}
-
-function parseJsonValue(value, fallback) {
-  if (!value) {
-    return fallback;
-  }
-
-  if (typeof value === "object") {
-    return value;
-  }
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
-}
-
-function hasValidCoordinates(point) {
-  if (!point || typeof point !== "object") {
-    return false;
-  }
-
-  const lat = Number(point.lat);
-  const lng = Number(point.lng);
-
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return false;
-  }
-
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-    return false;
-  }
-
-  return !(lat === 0 && lng === 0);
-}
-
-function normalizeLocationPoint(value) {
-  if (!hasValidCoordinates(value)) {
-    return null;
-  }
-
-  return {
-    name: typeof value.name === "string" ? value.name : "지점",
-    address: typeof value.address === "string" ? value.address : "",
-    lat: Number(value.lat),
-    lng: Number(value.lng),
-  };
-}
-
-function parseTimeToMinutes(value) {
-  const [hours, minutes] = String(value).slice(0, 5).split(":").map(Number);
-
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) {
-    return 10 * 60;
-  }
-
-  return hours * 60 + minutes;
-}
-
-function formatMinutesToTime(totalMinutes) {
-  const normalized = Math.max(0, Math.round(totalMinutes));
-  const hours = String(Math.floor(normalized / 60) % 24).padStart(2, "0");
-  const minutes = String(normalized % 60).padStart(2, "0");
-
-  return `${hours}:${minutes}:00`;
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function roundTo(value, precision = 2) {
-  return Number(value.toFixed(precision));
-}
-
-function toRadians(value) {
-  return (value * Math.PI) / 180;
-}
-
-export function haversineDistanceKm(from, to) {
-  const lat1Deg = Number(from?.lat);
-  const lng1Deg = Number(from?.lng);
-  const lat2Deg = Number(to?.lat);
-  const lng2Deg = Number(to?.lng);
-
-  if (
-    !Number.isFinite(lat1Deg) ||
-    !Number.isFinite(lng1Deg) ||
-    !Number.isFinite(lat2Deg) ||
-    !Number.isFinite(lng2Deg)
-  ) {
-    return 0;
-  }
-
-  if (lat1Deg === lat2Deg && lng1Deg === lng2Deg) {
-    return 0;
-  }
-
-  const earthRadiusKm = 6371;
-  const dLat = toRadians(lat2Deg - lat1Deg);
-  const dLng = toRadians(lng2Deg - lng1Deg);
-  const lat1 = toRadians(lat1Deg);
-  const lat2 = toRadians(lat2Deg);
-
-  const rawA =
-    Math.sin(dLat / 2) ** 2 +
-    Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
-  const a = clamp(rawA, 0, 1);
-
-  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function mergeRoutePaths(paths) {
-  const merged = [];
-
-  for (const path of paths) {
-    if (!Array.isArray(path) || path.length === 0) {
-      continue;
-    }
-
-    if (merged.length === 0) {
-      merged.push(...path);
-      continue;
-    }
-
-    const [firstPoint] = path;
-    const lastMergedPoint = merged[merged.length - 1];
-    const isDuplicate =
-      lastMergedPoint &&
-      firstPoint &&
-      Math.abs(lastMergedPoint.lat - firstPoint.lat) < 0.000001 &&
-      Math.abs(lastMergedPoint.lng - firstPoint.lng) < 0.000001;
-
-    if (isDuplicate) {
-      merged.push(...path.slice(1));
-    } else {
-      merged.push(...path);
-    }
-  }
-
-  return merged;
-}
-
-function decodeEncodedPolyline(encoded) {
-  if (!encoded) {
-    return [];
-  }
-
-  const coordinates = [];
-  let index = 0;
-  let lat = 0;
-  let lng = 0;
-
-  while (index < encoded.length) {
-    let result = 0;
-    let shift = 0;
-    let byte = null;
-
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20);
-
-    const deltaLat = result & 1 ? ~(result >> 1) : result >> 1;
-    lat += deltaLat;
-
-    result = 0;
-    shift = 0;
-
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20);
-
-    const deltaLng = result & 1 ? ~(result >> 1) : result >> 1;
-    lng += deltaLng;
-
-    coordinates.push({
-      lat: lat / 1e5,
-      lng: lng / 1e5,
-    });
-  }
-
-  return coordinates;
-}
-
-function toKakaoCoordinate(value, name = "") {
-  const x = Number(value?.lng);
-  const y = Number(value?.lat);
-
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    return "";
-  }
-
-  if (name) {
-    return `${x},${y},name=${encodeURIComponent(name)}`;
-  }
-
-  return `${x},${y}`;
-}
-
-function extractKakaoRoutePath(route) {
-  const roadPaths =
-    route?.sections?.flatMap((section) =>
-      Array.isArray(section?.roads)
-        ? section.roads.map((road) => {
-            if (!Array.isArray(road?.vertexes) || road.vertexes.length < 2) {
-              return [];
-            }
-
-            const points = [];
-
-            for (let index = 0; index < road.vertexes.length - 1; index += 2) {
-              const lng = Number(road.vertexes[index]);
-              const lat = Number(road.vertexes[index + 1]);
-
-              if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-                continue;
-              }
-
-              points.push({ lat, lng });
-            }
-
-            return points;
-          })
-        : [],
-    ) ?? [];
-
-  return mergeRoutePaths(roadPaths);
-}
-
-function buildKakaoDirectionsUrl(from, to) {
-  const params = new URLSearchParams({
-    origin: toKakaoCoordinate(from, from.name),
-    destination: toKakaoCoordinate(to, to.name),
-    priority: "RECOMMEND",
-    alternatives: "false",
-    road_details: "false",
-    summary: "false",
-  });
-
-  return `${KAKAO_DIRECTIONS_API_URL}?${params.toString()}`;
-}
-
-function buildGoogleRoutesRequestBody(from, to) {
-  return {
-    origin: {
-      location: {
-        latLng: {
-          latitude: Number(from.lat),
-          longitude: Number(from.lng),
-        },
-      },
-    },
-    destination: {
-      location: {
-        latLng: {
-          latitude: Number(to.lat),
-          longitude: Number(to.lng),
-        },
-      },
-    },
-    travelMode: "DRIVE",
-    routingPreference: "TRAFFIC_AWARE",
-    computeAlternativeRoutes: false,
-    polylineQuality: "HIGH_QUALITY",
-    languageCode: "ko-KR",
-    units: "METRIC",
-  };
-}
-
-function parseDurationSeconds(durationValue) {
-  if (typeof durationValue !== "string") {
-    return 0;
-  }
-
-  const seconds = Number(String(durationValue).replace("s", ""));
-  return Number.isFinite(seconds) ? seconds : 0;
-}
-
-function extractGoogleRoutePath(route) {
-  const routePolyline = decodeEncodedPolyline(route?.polyline?.encodedPolyline);
-
-  if (routePolyline.length > 1) {
-    return routePolyline;
-  }
-
-  const stepPolylines =
-    route?.legs?.flatMap((leg) =>
-      Array.isArray(leg.steps)
-        ? leg.steps.map((step) => decodeEncodedPolyline(step?.polyline?.encodedPolyline))
-        : [],
-    ) ?? [];
-
-  return mergeRoutePaths(stepPolylines);
-}
-
-function getFallbackPath(from, to) {
-  return [
-    { lat: Number(from.lat), lng: Number(from.lng) },
-    { lat: Number(to.lat), lng: Number(to.lng) },
-  ];
-}
-
-function buildWalkLeg(from, to) {
-  const distanceKm = haversineDistanceKm(from, to);
-
-  if (distanceKm < 0.02) {
-    return {
-      distanceKm: distanceKm > 0 ? Math.max(0.001, roundTo(distanceKm, 3)) : 0,
-      minutes: 0,
-      rawMinutes: 0,
-      kind: "walk",
-    };
-  }
-
-  const rawMinutes = distanceKm * 14 + (distanceKm > 1 ? (distanceKm - 1) * 1.5 : 0);
-  const minutes = Math.max(3, Math.round(rawMinutes));
-
-  return {
-    distanceKm: roundTo(distanceKm, 2),
-    minutes,
-    rawMinutes,
-    kind: "walk",
-  };
-}
-
-function buildTransitLeg(from, to, transportType) {
-  const distanceKm = haversineDistanceKm(from, to);
-
-  if (distanceKm < 0.02) {
-    return {
-      distanceKm: distanceKm > 0 ? Math.max(0.001, roundTo(distanceKm, 3)) : 0,
-      minutes: 0,
-      rawMinutes: 0,
-      kind: transportType,
-    };
-  }
-
-  const walkLeg = buildWalkLeg(from, to);
-
-  if (transportType === "walk") {
-    return walkLeg;
-  }
-
-  if (transportType === "taxi") {
-    const rawMinutes =
-      3 + (distanceKm <= 10 ? distanceKm * 2.4 : 24 + (distanceKm - 10) * 1.4);
-
-    return {
-      distanceKm: roundTo(distanceKm, 2),
-      minutes: Math.max(4, Math.round(rawMinutes)),
-      rawMinutes,
-      kind: "taxi",
-    };
-  }
-
-  const fixedPenalty = transportType === "subway" ? 7 : 8;
-  const speedFactor = transportType === "subway" ? 2.3 : 3.8;
-  const rawTransitMinutes = fixedPenalty + distanceKm * speedFactor;
-  const transitMinutes = Math.max(5, Math.round(rawTransitMinutes));
-
-  if (distanceKm <= 0.8 && walkLeg.minutes <= transitMinutes + 2) {
-    return walkLeg;
-  }
-
-  return {
-    distanceKm: roundTo(distanceKm, 2),
-    minutes: transitMinutes,
-    rawMinutes: rawTransitMinutes,
-    kind: transportType,
-  };
-}
-
-function buildCarLeg(from, to, options = {}) {
-  const { internalWalk = false } = options;
-  const distanceKm = haversineDistanceKm(from, to);
-
-  if (distanceKm < 0.02) {
-    return {
-      distanceKm: distanceKm > 0 ? Math.max(0.001, roundTo(distanceKm, 3)) : 0,
-      minutes: 0,
-      rawMinutes: 0,
-      kind: internalWalk ? "walk" : "car",
-    };
-  }
-
-  if (internalWalk || distanceKm <= 0.45) {
-    return buildWalkLeg(from, to);
-  }
-
-  const driveRawMinutes =
-    4 + (distanceKm <= 10 ? distanceKm * 2.4 : 24 + (distanceKm - 10) * 1.3);
-  const parkingPenalty = CAR_PARKING_PENALTY_MINUTES;
-
-  return {
-    distanceKm: roundTo(distanceKm, 2),
-    minutes: Math.max(4, Math.round(driveRawMinutes)) + parkingPenalty,
-    rawMinutes: driveRawMinutes + parkingPenalty,
-    kind: "car",
-  };
-}
-
-export function getTravelLeg(from, to, transportType, options = {}) {
-  if (!from || !to) {
-    return { distanceKm: 0, minutes: 0, rawMinutes: 0, kind: transportType };
-  }
-
-  if (transportType === "car") {
-    return buildCarLeg(from, to, options);
-  }
-
-  return buildTransitLeg(from, to, transportType);
-}
-
-async function fetchRouteSegment(from, to, kind, travelRegion = "korea") {
-  const fallbackLeg =
-    kind === "car" ? buildCarLeg(from, to) : getTravelLeg(from, to, kind === "transit" ? "subway" : kind);
-  const buildHeuristicRouteSegment = () => ({
-    ...fallbackLeg,
-    path: getFallbackPath(from, to),
-    mode: kind,
-    source: "heuristic",
-  });
-
-  if (kind !== "car" && kind !== "taxi") {
-    return buildHeuristicRouteSegment();
-  }
-
-  const routeProvider = travelRegion === "korea" ? "kakao" : "google";
-
-  if (routeProvider === "kakao" && !env.kakao.restApiKey) {
-    return buildHeuristicRouteSegment();
-  }
-
-  if (routeProvider === "google" && !env.googleMaps.serverApiKey) {
-    return buildHeuristicRouteSegment();
-  }
-
-  try {
-    if (routeProvider === "google") {
-      if (!(await consumeApiDailyQuota("routes")).allowed) {
-        return buildHeuristicRouteSegment();
-      }
-
-      const response = await fetch(GOOGLE_ROUTES_API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": env.googleMaps.serverApiKey,
-          "X-Goog-FieldMask":
-            "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.steps.polyline.encodedPolyline",
-        },
-        body: JSON.stringify(buildGoogleRoutesRequestBody(from, to)),
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.text().catch(() => "");
-        console.error("[routes] request failed", {
-          provider: "google-routes",
-          kind,
-          status: response.status,
-          from: { lat: from.lat, lng: from.lng },
-          to: { lat: to.lat, lng: to.lng },
-          body: errorBody.slice(0, 400),
-        });
-        throw new Error(`Google routes request failed with status ${response.status}`);
-      }
-
-      const data = await response.json();
-      const route = data.routes?.[0];
-
-      if (!route) {
-        console.error("[routes] no route returned", {
-          provider: "google-routes",
-          kind,
-          from: { lat: from.lat, lng: from.lng },
-          to: { lat: to.lat, lng: to.lng },
-          data,
-        });
-        throw new Error("Google routes returned no route");
-      }
-
-      const path = extractGoogleRoutePath(route);
-      const distanceMeters = Number(route.distanceMeters ?? 0);
-      const durationSeconds = parseDurationSeconds(route.duration);
-
-      return {
-        distanceKm: roundTo(distanceMeters / 1000, 2),
-        minutes: Math.max(1, Math.round(durationSeconds / 60)),
-        path: path.length > 1 ? path : getFallbackPath(from, to),
-        mode: kind,
-        source: "google-routes",
-      };
-    }
-
-    const response = await fetch(buildKakaoDirectionsUrl(from, to), {
-      method: "GET",
-      headers: {
-        Authorization: `KakaoAK ${env.kakao.restApiKey}`,
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text().catch(() => "");
-      console.error("[routes] request failed", {
-        provider: "kakao-navi",
-        kind,
-        status: response.status,
-        from: { lat: from.lat, lng: from.lng },
-        to: { lat: to.lat, lng: to.lng },
-        body: errorBody.slice(0, 400),
-      });
-      throw new Error(`Kakao directions request failed with status ${response.status}`);
-    }
-
-    const data = await response.json();
-    const route = data.routes?.[0];
-
-    if (!route || Number(route.result_code) !== 0) {
-      console.error("[routes] no route returned", {
-        provider: "kakao-navi",
-        kind,
-        from: { lat: from.lat, lng: from.lng },
-        to: { lat: to.lat, lng: to.lng },
-        data,
-      });
-      throw new Error(route?.result_msg || "Kakao directions returned no route");
-    }
-
-    const path = extractKakaoRoutePath(route);
-    const distanceMeters = Number(route.summary?.distance ?? 0);
-    const durationSeconds = Number(route.summary?.duration ?? 0);
-
-    if (path.length <= 1) {
-      console.warn("[routes] polyline missing, fallback to straight path", {
-        provider: "kakao-navi",
-        kind,
-        from: { lat: from.lat, lng: from.lng },
-        to: { lat: to.lat, lng: to.lng },
-        distanceMeters,
-        durationSeconds,
-      });
-    } else {
-      console.info("[routes] route ok", {
-        provider: "kakao-navi",
-        kind,
-        points: path.length,
-        distanceMeters,
-        durationSeconds,
-      });
-    }
-
-    return {
-      distanceKm: roundTo(distanceMeters / 1000, 2),
-      minutes: Math.max(1, Math.round(durationSeconds / 60)),
-      path: path.length > 1 ? path : getFallbackPath(from, to),
-      mode: kind,
-      source: "kakao-navi",
-    };
-  } catch (error) {
-    console.warn("[routes] fallback leg used", {
-      provider: routeProvider === "kakao" ? "kakao-navi" : "google-routes",
-      kind,
-      from: { lat: from.lat, lng: from.lng },
-      to: { lat: to.lat, lng: to.lng },
-      message: error instanceof Error ? error.message : "unknown error",
-    });
-    return buildHeuristicRouteSegment();
-  }
-}
-
 function getCentroid(nodes) {
   return {
     lat: nodes.reduce((sum, node) => sum + node.lat, 0) / nodes.length,
@@ -1638,35 +1055,6 @@ function estimateCongestion(stop, arrivalMinutes, tripTheme) {
   return clamp(Math.round(score), 20, 95);
 }
 
-function buildWarnings({ totalTravelMinutes, totalWalkMinutes, stopCount }) {
-  if (totalTravelMinutes >= 100 || stopCount >= 7) {
-    return [
-      {
-        iconKey: "clock",
-        title: "일정이 빡빡한 편입니다",
-        description: "이동 시간이 길어질 수 있어 한두 곳은 여유 장소로 두는 편이 좋습니다.",
-      },
-    ];
-  }
-
-  if (totalWalkMinutes >= 45) {
-    return [
-      {
-        iconKey: "footprints",
-        title: "도보 이동이 긴 편입니다",
-        description: "중간에 쉬어갈 장소를 하나 정도 확보해두면 일정이 더 안정적입니다.",
-      },
-    ];
-  }
-
-  return [];
-}
-
-function buildOptimizationScore(totalTravelMinutes, fatigueScore) {
-  const raw = 100 - totalTravelMinutes * 0.22 - fatigueScore * 0.16;
-  return clamp(Math.round(raw), 48, 98);
-}
-
 function isMealStop(stop) {
   return stop.category_key === "restaurant";
 }
@@ -1678,8 +1066,8 @@ function isRestStop(stop) {
 function getDayTimeWindow(nodes) {
   if (!Array.isArray(nodes) || nodes.length === 0) {
     return {
-      startMinutes: 10 * 60,
-      endMinutes: 20 * 60,
+      startMinutes: DEFAULT_DAY_START_MINUTE,
+      endMinutes: DEFAULT_DAY_END_MINUTE,
     };
   }
 
@@ -2363,19 +1751,15 @@ function buildStopsByDayNumber(dayRows, stopRows) {
   return byDay;
 }
 
-function isFixedDayStop(stop) {
-  return stop?.category_key === "lodging";
-}
-
 function extractOriginalDayLodgingLayout(dayRows, originalStopsMap) {
   const layoutByDayNumber = new Map();
 
   for (const dayRow of dayRows) {
     const rawStops = originalStopsMap.get(dayRow.day_number) ?? [];
     const validStops = rawStops.filter(hasValidCoordinates);
-    const lodgings = validStops.filter(isFixedDayStop);
+    const lodgings = validStops.filter(isLodgingStop);
     const startLodging =
-      validStops.length > 1 && isFixedDayStop(validStops[0]) ? validStops[0] : null;
+      validStops.length > 1 && isLodgingStop(validStops[0]) ? validStops[0] : null;
     const endLodging =
       validStops.length > 1
         ? [...lodgings]
@@ -2436,7 +1820,7 @@ function planRedistributedStopsByDay(dayRows, stopRows, startPoint, endPoint = n
   for (const bucket of buckets) {
     const dayNum = bucket.dayRow.day_number;
     const layout = fixedPinsByDay.get(dayNum);
-    const fixedLodgings = fixedValidByDayNumber.get(dayNum) ?? [];
+    const fixedStops = fixedValidByDayNumber.get(dayNum) ?? [];
     const invalidStops = invalidByDayNumber.get(dayNum) ?? [];
 
     if (layout) {
@@ -2445,265 +1829,21 @@ function planRedistributedStopsByDay(dayRows, stopRows, startPoint, endPoint = n
           .filter(Boolean)
           .map((stop) => String(stop.id)),
       );
-      const extraLodgings = fixedLodgings.filter((stop) => !assignedIds.has(String(stop.id)));
+      const extraFixedStops = fixedStops.filter((stop) => !assignedIds.has(String(stop.id)));
       result.set(dayNum, [
         ...(layout.startLodging ? [layout.startLodging] : []),
         ...bucket.stops,
         ...layout.middleLodgings,
-        ...extraLodgings,
+        ...extraFixedStops,
         ...(layout.endLodging ? [layout.endLodging] : []),
         ...invalidStops,
       ]);
     } else {
-      result.set(dayNum, [...bucket.stops, ...fixedLodgings, ...invalidStops]);
+      result.set(dayNum, [...bucket.stops, ...fixedStops, ...invalidStops]);
     }
   }
 
   return { stopsByDay: result, fixedPinsByDay };
-}
-
-async function fetchCachedRouteSegment(from, to, kind, travelRegion, segmentCache) {
-  if (!segmentCache) {
-    return fetchRouteSegment(from, to, kind, travelRegion);
-  }
-
-  const cacheKey = `${travelRegion}|${kind}|${Number(from.lat)},${Number(from.lng)}->${Number(to.lat)},${Number(to.lng)}`;
-  if (!segmentCache.has(cacheKey)) {
-    segmentCache.set(cacheKey, await fetchRouteSegment(from, to, kind, travelRegion));
-  }
-  return segmentCache.get(cacheKey);
-}
-
-async function buildRouteSegments({
-  orderedNodes,
-  startAnchor,
-  endAnchor,
-  transportType,
-  clusterByStopId,
-  travelRegion,
-  segmentCache = null,
-}) {
-  const segments = [];
-
-  if (startAnchor && orderedNodes.length > 0) {
-    const firstStop = orderedNodes[0];
-    const firstMode =
-      transportType === "car" ? "car" : transportType === "walk" ? "walk" : transportType;
-    const segment = await fetchCachedRouteSegment(
-      startAnchor,
-      firstStop,
-      firstMode,
-      travelRegion,
-      segmentCache,
-    );
-    segments.push({
-      id: `start-${firstStop.id}`,
-      label: `${startAnchor.name} → ${firstStop.name}`,
-      mode: segment.mode,
-      source: segment.source,
-      distanceKm: segment.distanceKm,
-      travelMinutes: segment.minutes,
-      path: segment.path,
-    });
-  }
-
-  for (let index = 0; index < orderedNodes.length - 1; index += 1) {
-    const current = orderedNodes[index];
-    const next = orderedNodes[index + 1];
-    const sameCluster =
-      transportType === "car" &&
-      clusterByStopId &&
-      clusterByStopId.get(current.id) === clusterByStopId.get(next.id);
-    const kind =
-      transportType === "car"
-        ? sameCluster
-          ? "walk"
-          : "car"
-        : transportType === "walk"
-          ? "walk"
-          : transportType;
-    const segment = await fetchCachedRouteSegment(
-      current,
-      next,
-      kind,
-      travelRegion,
-      segmentCache,
-    );
-
-    segments.push({
-      id: `${current.id}-${next.id}`,
-      label: `${current.name} → ${next.name}`,
-      mode: segment.mode,
-      source: segment.source,
-      distanceKm: segment.distanceKm,
-      travelMinutes: segment.minutes,
-      path: segment.path,
-    });
-  }
-
-  if (endAnchor && orderedNodes.length > 0) {
-    const lastStop = orderedNodes[orderedNodes.length - 1];
-    const lastMode =
-      transportType === "car" ? "car" : transportType === "walk" ? "walk" : transportType;
-    const segment = await fetchCachedRouteSegment(
-      lastStop,
-      endAnchor,
-      lastMode,
-      travelRegion,
-      segmentCache,
-    );
-    segments.push({
-      id: `${lastStop.id}-end`,
-      label: `${lastStop.name} → ${endAnchor.name}`,
-      mode: segment.mode,
-      source: segment.source,
-      distanceKm: segment.distanceKm,
-      travelMinutes: segment.minutes,
-      path: segment.path,
-    });
-  }
-
-  return segments;
-}
-
-function mapPositionForIndex(index) {
-  return MAP_POSITIONS[index] ?? {
-    x: 24 + (index % 4) * 14,
-    y: 28 + Math.floor(index / 4) * 18,
-  };
-}
-
-function toRouteAnchor(point) {
-  if (!hasValidCoordinates(point)) {
-    return null;
-  }
-
-  const lat = Number(point.lat);
-  const lng = Number(point.lng);
-
-  return {
-    name: String(point.name ?? "").trim() || String(point.address ?? "").trim() || "이전 장소",
-    address: String(point.address ?? "").trim(),
-    lat,
-    lng,
-  };
-}
-
-async function updateDayRoute(connection, dayId, routeResult, routeSegments, tripTheme) {
-  const originalStartMinutes =
-    routeResult.orderedNodes.length > 0
-      ? Math.min(...routeResult.orderedNodes.map((node) => parseTimeToMinutes(node.arrival_time)))
-      : 10 * 60;
-  const startSegment = routeSegments.find((segment) => segment.id.startsWith("start-")) ?? null;
-  const endSegment = routeSegments.find((segment) => segment.id.endsWith("-end")) ?? null;
-  const betweenSegments = routeSegments.filter(
-    (segment) => !segment.id.startsWith("start-") && !segment.id.endsWith("-end"),
-  );
-
-  let currentMinutes = originalStartMinutes + (startSegment?.travelMinutes ?? 0);
-  let walkMinutes = startSegment?.mode === "walk" ? startSegment.travelMinutes : 0;
-
-  for (const [index, stop] of routeResult.orderedNodes.entries()) {
-    const nextSegment = betweenSegments[index] ?? {
-      distanceKm: 0,
-      travelMinutes: 0,
-      mode: stop.transport_type,
-    };
-    const arrivalTime = formatMinutesToTime(currentMinutes);
-    const leaveTime = formatMinutesToTime(currentMinutes + Number(stop.stay_minutes ?? 0));
-    const position = mapPositionForIndex(index);
-
-    if (nextSegment.mode === "walk") {
-      walkMinutes += nextSegment.travelMinutes;
-    }
-
-    await connection.execute(
-      `
-        UPDATE trip_stops
-        SET
-          stop_order = ?,
-          arrival_time = ?,
-          leave_time = ?,
-          travel_minutes_from_prev = ?,
-          distance_km_from_prev = ?,
-          congestion_score = ?,
-          transport_type = ?,
-          map_x = ?,
-          map_y = ?
-        WHERE id = ?
-      `,
-      [
-        index + 1,
-        arrivalTime,
-        leaveTime,
-        nextSegment.travelMinutes,
-        nextSegment.distanceKm,
-        0,
-        stop.transport_type,
-        position.x,
-        position.y,
-        stop.id,
-      ],
-    );
-
-    currentMinutes += Number(stop.stay_minutes ?? 0) + nextSegment.travelMinutes;
-  }
-
-  return {
-    totalDistanceKm: roundTo(
-      (startSegment?.distanceKm ?? 0) +
-        betweenSegments.reduce((sum, segment) => sum + segment.distanceKm, 0) +
-        (endSegment?.distanceKm ?? 0),
-      2,
-    ),
-    totalTravelMinutes:
-      (startSegment?.travelMinutes ?? 0) +
-      betweenSegments.reduce((sum, segment) => sum + segment.travelMinutes, 0) +
-      (endSegment?.travelMinutes ?? 0),
-    totalWalkMinutes:
-      walkMinutes + (endSegment?.mode === "walk" ? endSegment.travelMinutes : 0),
-  };
-}
-
-function getDominantTransportType(stops) {
-  if (!Array.isArray(stops) || stops.length === 0) {
-    return "walk";
-  }
-
-  const counts = new Map();
-  let bestMode = stops[0].transport_type ?? "walk";
-  let bestCount = 0;
-
-  for (const stop of stops) {
-    const mode = stop.transport_type ?? "walk";
-    const nextCount = (counts.get(mode) ?? 0) + 1;
-    counts.set(mode, nextCount);
-    if (nextCount > bestCount) {
-      bestCount = nextCount;
-      bestMode = mode;
-    }
-  }
-
-  return bestMode;
-}
-
-function splitDayStopsForRouting(rawStops) {
-  const validStops = [];
-  const invalidStops = [];
-
-  for (const stop of rawStops) {
-    if (!hasValidCoordinates(stop)) {
-      invalidStops.push(stop);
-      continue;
-    }
-    validStops.push({
-      ...stop,
-      lat: Number(stop.lat),
-      lng: Number(stop.lng),
-    });
-  }
-
-  return { validStops, invalidStops };
 }
 
 function buildDayPlansFromMap(dayRows, stopsMap, {
@@ -2791,21 +1931,6 @@ function buildDayPlansFromMap(dayRows, stopsMap, {
   return plans;
 }
 
-function computeSegmentsTotalDistanceKm(routeSegments) {
-  const startSegment = routeSegments.find((segment) => segment.id.startsWith("start-")) ?? null;
-  const endSegment = routeSegments.find((segment) => segment.id.endsWith("-end")) ?? null;
-  const betweenSegments = routeSegments.filter(
-    (segment) => !segment.id.startsWith("start-") && !segment.id.endsWith("-end"),
-  );
-
-  return roundTo(
-    (startSegment?.distanceKm ?? 0) +
-      betweenSegments.reduce((sum, segment) => sum + segment.distanceKm, 0) +
-      (endSegment?.distanceKm ?? 0),
-    2,
-  );
-}
-
 async function evaluatePlansWithSegments(plans, travelRegion, segmentCache) {
   const items = [];
   let totalDistanceKm = 0;
@@ -2820,9 +1945,9 @@ async function evaluatePlansWithSegments(plans, travelRegion, segmentCache) {
       travelRegion,
       segmentCache,
     });
-    const dayDistanceKm = computeSegmentsTotalDistanceKm(routeSegments);
+    const { totalDistanceKm: dayDistanceKm } = getRouteMetrics(routeSegments);
     totalDistanceKm += dayDistanceKm;
-    items.push({ plan, routeSegments, dayDistanceKm });
+    items.push({ plan, routeSegments });
   }
 
   return {
@@ -2831,238 +1956,93 @@ async function evaluatePlansWithSegments(plans, travelRegion, segmentCache) {
   };
 }
 
-export async function optimizeTripRoute(userId, tripId, options = {}) {
-  const db = getDbPool();
-  const connection = await db.getConnection();
-  const tripIdNumber = Number(tripId);
-  const manualOrderByDay = options?.manualOrderByDay ?? {};
+function buildLegacyVisits(orderedNodes, routeSegments) {
+  const startSegment = routeSegments.find((segment) => segment.id.startsWith("start-"));
+  const betweenSegments = routeSegments.filter(
+    (segment) => !segment.id.startsWith("start-") && !segment.id.endsWith("-end"),
+  );
+  const originalStartMinutes = orderedNodes.length > 0
+    ? Math.min(...orderedNodes.map((node) => parseTimeToMinutes(node.arrival_time)))
+    : DEFAULT_DAY_START_MINUTE;
+  let arrive = originalStartMinutes + (startSegment?.travelMinutes ?? 0);
 
-  try {
-    const [tripRows] = await connection.execute(
-      `
-        SELECT id, days, theme_json
-        FROM trips
-        WHERE id = ? AND user_id = ?
-        LIMIT 1
-      `,
-      [tripIdNumber, userId],
-    );
+  return orderedNodes.map((stop, index) => {
+    const nextSegment = betweenSegments[index];
+    const depart = arrive + Number(stop.stay_minutes ?? 0);
+    const visit = {
+      stop,
+      arrive,
+      depart,
+      // Legacy clients use the outgoing leg in these two columns.
+      travelMinutesFromPrev: nextSegment?.travelMinutes ?? 0,
+      kmFromPrev: nextSegment?.distanceKm ?? 0,
+    };
+    arrive = depart + visit.travelMinutesFromPrev;
+    return visit;
+  });
+}
 
-    const trip = tripRows[0];
-    if (!trip) {
-      return false;
-    }
+async function buildLegacyPlan({ dayRows, stopRows, startPoint, theme, travelRegion }, manualOrderByDay) {
+  const endPoint = null;
+  const shouldAutoDistribute = Object.keys(manualOrderByDay).length === 0;
 
-    const [dayRows] = await connection.execute(
-      `
-        SELECT id, day_number
-        FROM trip_days
-        WHERE trip_id = ?
-        ORDER BY day_number ASC
-      `,
-      [tripIdNumber],
-    );
+  const originalStopsMap = buildStopsByDayNumber(dayRows, stopRows);
+  const redistributed = shouldAutoDistribute
+    ? planRedistributedStopsByDay(dayRows, stopRows, startPoint, endPoint)
+    : { stopsByDay: originalStopsMap, fixedPinsByDay: null };
 
-    const [stopRows] = await connection.execute(
-      `
-        SELECT
-          ts.id,
-          ts.trip_day_id,
-          td.day_number,
-          ts.arrival_time,
-          ts.leave_time,
-          ts.stay_minutes,
-          ts.transport_type,
-          ts.category_key,
-          ts.category_label,
-          ts.is_forked,
-          p.name,
-          p.address,
-          p.lat,
-          p.lng
-        FROM trip_stops ts
-        INNER JOIN trip_days td ON td.id = ts.trip_day_id
-        INNER JOIN places p ON p.id = ts.place_id
-        WHERE td.trip_id = ?
-        ORDER BY td.day_number ASC, ts.stop_order ASC, ts.id ASC
-      `,
-      [tripIdNumber],
-    );
+  const candidatePlans = buildDayPlansFromMap(dayRows, redistributed.stopsByDay, {
+    startPoint,
+    endPoint,
+    manualOrderByDay,
+    tripTheme: theme,
+    fixedPinsByDay: redistributed.fixedPinsByDay,
+  });
 
-    const theme = parseJsonValue(trip.theme_json, {});
-    const travelRegion = theme.travelRegion ?? "korea";
-    const startPoint = normalizeLocationPoint(theme.startPoint);
-    const endPoint = null;
-    const shouldAutoDistribute = Object.keys(manualOrderByDay).length === 0;
+  const segmentCache = new Map();
+  const candidateEvaluated = await evaluatePlansWithSegments(
+    candidatePlans,
+    travelRegion,
+    segmentCache,
+  );
+  let selectedEvaluated = candidateEvaluated;
 
-    const originalStopsMap = buildStopsByDayNumber(dayRows, stopRows);
-    const redistributed = shouldAutoDistribute
-      ? planRedistributedStopsByDay(dayRows, stopRows, startPoint, endPoint)
-      : { stopsByDay: originalStopsMap, fixedPinsByDay: null };
-
-    const candidatePlans = buildDayPlansFromMap(dayRows, redistributed.stopsByDay, {
+  if (shouldAutoDistribute) {
+    const originalPlans = buildDayPlansFromMap(dayRows, originalStopsMap, {
       startPoint,
       endPoint,
       manualOrderByDay,
       tripTheme: theme,
+      preserveOriginalOrder: true,
       fixedPinsByDay: redistributed.fixedPinsByDay,
     });
 
-    const segmentCache = new Map();
-    const candidateEvaluated = await evaluatePlansWithSegments(
-      candidatePlans,
+    const originalEvaluated = await evaluatePlansWithSegments(
+      originalPlans,
       travelRegion,
       segmentCache,
     );
-    let selectedEvaluated = candidateEvaluated;
 
-    if (shouldAutoDistribute) {
-      const originalPlans = buildDayPlansFromMap(dayRows, originalStopsMap, {
-        startPoint,
-        endPoint,
-        manualOrderByDay,
-        tripTheme: theme,
-        preserveOriginalOrder: true,
-        fixedPinsByDay: redistributed.fixedPinsByDay,
-      });
-
-      const originalEvaluated = await evaluatePlansWithSegments(
-        originalPlans,
-        travelRegion,
-        segmentCache,
-      );
-
-      if (candidateEvaluated.totalDistanceKm > originalEvaluated.totalDistanceKm + 1e-6) {
-        selectedEvaluated = originalEvaluated;
-      }
+    if (candidateEvaluated.totalDistanceKm > originalEvaluated.totalDistanceKm + 1e-6) {
+      selectedEvaluated = originalEvaluated;
     }
-
-    await connection.beginTransaction();
-
-    for (const { plan } of selectedEvaluated.items) {
-      const allDayStops = [...plan.routeResult.orderedNodes, ...plan.invalidDayStops];
-      for (const stop of allDayStops) {
-        if (Number(stop.trip_day_id) !== Number(plan.dayRow.id)) {
-          await connection.execute(
-            `
-              UPDATE trip_stops
-              SET trip_day_id = ?
-              WHERE id = ?
-            `,
-            [plan.dayRow.id, stop.id],
-          );
-          stop.trip_day_id = plan.dayRow.id;
-          stop.day_number = plan.dayRow.day_number;
-        }
-      }
-    }
-
-    let totalDistanceKm = 0;
-    let totalTravelMinutes = 0;
-    let totalWalkMinutes = 0;
-    let totalStopCount = 0;
-    let carClusterCount = 0;
-    let dominantTransportType = "walk";
-    const routeSegmentsByDay = {};
-
-    for (const { plan, routeSegments } of selectedEvaluated.items) {
-      const { dayRow, transportType, routeResult, invalidDayStops } = plan;
-      dominantTransportType = transportType;
-
-      routeSegmentsByDay[String(dayRow.day_number)] = routeSegments;
-
-      const dayMetrics = await updateDayRoute(
-        connection,
-        dayRow.id,
-        routeResult,
-        routeSegments,
-        theme,
-      );
-
-      // Keep stops without valid coordinates at the end of the day without distorting route distances.
-      for (const [invalidIndex, invalidStop] of invalidDayStops.entries()) {
-        const orderIndex = routeResult.orderedNodes.length + invalidIndex;
-        const position = mapPositionForIndex(orderIndex);
-
-        await connection.execute(
-          `
-            UPDATE trip_stops
-            SET
-              stop_order = ?,
-              travel_minutes_from_prev = 0,
-              distance_km_from_prev = 0,
-              map_x = ?,
-              map_y = ?
-            WHERE id = ?
-          `,
-          [orderIndex + 1, position.x, position.y, invalidStop.id],
-        );
-      }
-
-      totalDistanceKm += dayMetrics.totalDistanceKm;
-      totalTravelMinutes += dayMetrics.totalTravelMinutes;
-      totalWalkMinutes += dayMetrics.totalWalkMinutes;
-      totalStopCount += routeResult.orderedNodes.length + invalidDayStops.length;
-      carClusterCount += routeResult.clusterCount;
-    }
-
-    const fatigueScore = clamp(
-      Math.round(totalWalkMinutes * 0.9 + totalTravelMinutes * 0.2 + carClusterCount * 6),
-      18,
-      96,
-    );
-    const warnings = buildWarnings({
-      transportType: dominantTransportType,
-      totalTravelMinutes,
-      totalWalkMinutes,
-      clusterCount: carClusterCount,
-      stopCount: totalStopCount,
-    });
-    const optimizationScore = buildOptimizationScore(totalTravelMinutes, fatigueScore);
-
-    await connection.execute(
-      `
-        INSERT INTO trip_analyses (
-          id,
-          trip_id,
-          total_distance_km,
-          total_travel_minutes,
-          optimization_score,
-          fatigue_score,
-          warning_json,
-          analyzed_at
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
-      `,
-      [
-        createId(),
-        tripIdNumber,
-        roundTo(totalDistanceKm, 2),
-        Math.round(totalTravelMinutes),
-        optimizationScore,
-        fatigueScore,
-        JSON.stringify({
-          warnings,
-          routeSegmentsByDay,
-        }),
-      ],
-    );
-
-    await connection.execute(
-      `
-        UPDATE trips
-        SET status = 'optimized'
-        WHERE id = ? AND user_id = ?
-      `,
-      [tripIdNumber, userId],
-    );
-
-    await connection.commit();
-    return true;
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
   }
+
+  return {
+    days: selectedEvaluated.items.map(({ plan, routeSegments }) => ({
+      dayRow: plan.dayRow,
+      visits: buildLegacyVisits(plan.routeResult.orderedNodes, routeSegments),
+      unroutedStops: plan.invalidDayStops,
+      routeSegments,
+      clusterCount: plan.routeResult.clusterCount,
+    })),
+  };
+}
+
+export async function optimizeTripRoute(userId, tripId, options = {}) {
+  return runTripOptimization(userId, tripId, options, buildLegacyPlan);
+}
+
+export function reorderTrip(userId, tripId, dayNumber, stopIds) {
+  return reorderWithFallback(userId, tripId, dayNumber, stopIds, { fallback: optimizeTripRoute });
 }

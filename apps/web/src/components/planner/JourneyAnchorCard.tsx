@@ -1,7 +1,8 @@
-import { useT } from "@/i18n/LanguageProvider";
+import { useLanguage, useT } from "@/i18n/LanguageProvider";
 import type { CSSProperties } from "react";
 import { MapPin, Navigation } from "lucide-react";
 import type { DayAccent } from "@/lib/dayAccent";
+import { formatDuration } from "@/lib/duration";
 
 type JourneyAnchorCardProps = {
   title: string;
@@ -29,6 +30,7 @@ export function JourneyAnchorCard({
   chipLabel,
 }: JourneyAnchorCardProps) {
   const t = useT();
+  const [lang] = useLanguage();
   const style = {
     "--timeline-accent": accent?.solid ?? "#1d4ed8",
     "--timeline-accent-deep": accent?.deep ?? "#0f766e",
@@ -38,7 +40,7 @@ export function JourneyAnchorCard({
   } as CSSProperties;
 
   return (
-    <div className="timeline-stop" style={style}>
+    <div className="timeline-stop timeline-stop--compact" style={style}>
       <div className="timeline-stop__index timeline-stop__index--anchor">{index}</div>
       {showConnector ? <div className="timeline-stop__line" /> : null}
 
@@ -54,7 +56,7 @@ export function JourneyAnchorCard({
         <div className="timeline-stop__details">
           {address ? <span>{address}</span> : null}
           <span className="status-chip status-chip--anchor">
-            <MapPin size={12} />
+            <MapPin size={12} aria-hidden="true" />
             {chipLabel ?? t("planner.anchor.optimizeStart")}
           </span>
         </div>
@@ -62,9 +64,9 @@ export function JourneyAnchorCard({
 
       {showConnector ? (
         <div className="timeline-stop__move">
-          <Navigation size={12} />
+          <Navigation size={12} aria-hidden="true" />
           {moveModeLabel ? `${moveModeLabel} · ` : ""}
-          {t("planner.move", { minutes: moveMinutes })}
+          {t("planner.move", { duration: formatDuration(moveMinutes, lang) })}
         </div>
       ) : null}
     </div>

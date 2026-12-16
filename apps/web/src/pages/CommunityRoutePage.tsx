@@ -21,6 +21,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { PlannerCanvas } from "@/components/planner/PlannerCanvas";
 import { PlaceDetailSheet } from "@/components/places/PlaceDetailSheet";
 import { getDayAccent } from "@/lib/dayAccent";
+import { formatDuration } from "@/lib/duration";
 import { placeCategoryLabels } from "@/lib/placeCategories";
 import {
   createCommunityComment,
@@ -632,7 +633,7 @@ export function CommunityRoutePage() {
 
                           <div className="community-route-stop-card__travel">
                             <span>{getTransportLabel(stop.transportType)}</span>
-                            <span>{t("planner.move", { minutes: stop.travelMinutes })}</span>
+                            <span>{t("planner.move", { duration: formatDuration(stop.travelMinutes, lang) })}</span>
                             <span>{stop.distanceKm.toFixed(1)}km</span>
                           </div>
 

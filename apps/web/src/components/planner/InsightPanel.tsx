@@ -1,58 +1,124 @@
-import { useT } from "@/i18n/LanguageProvider";
-import { AlertTriangle, Clock3, Footprints } from "lucide-react";
-
-type PlannerInsight = {
-  iconKey: "footprints" | "clock";
-  title: string;
-  description: string;
-};
+import { useId, useState } from "react";
+import { useLanguage, useT } from "@/i18n/LanguageProvider";
+import type { ReactNode } from "react";
+import { Flag, MapPin, Route, Timer, Info } from "lucide-react";
+import { formatDuration } from "@/lib/duration";
+import { buildServerBriefingLines, type BriefingLineContent, type RouteBriefing } from "@/lib/routeBriefing";
+import type { PlannerBriefingNote, PlannerUnscheduled } from "@/lib/tripsApi";
 
 type InsightPanelProps = {
-  insights: PlannerInsight[];
+  briefing: RouteBriefing;
+  dayNumber: number;
+  notes?: PlannerBriefingNote[];
+  unscheduled?: PlannerUnscheduled | null;
 };
 
-function renderIcon(iconKey: PlannerInsight["iconKey"]) {
-  if (iconKey === "clock") {
-    return <Clock3 size={16} />;
-  }
+type BriefingLine = {
+  key: string;
+  icon: ReactNode;
+  content: BriefingLineContent;
+};
 
-  return <Footprints size={16} />;
+/** Fill a message template, wrapping each filled-in value in <strong> so the numbers stand out. */
+function emphasize(template: string, params: Record<string, string | number>) {
+  return template.split(/\{(\w+)\}/g).map((part, index) =>
+    index % 2 === 1 && part in params ? <strong key={index}>{params[part]}</strong> : part,
+  );
 }
 
-export function InsightPanel({ insights }: InsightPanelProps) {
+const START_BRIEFING_KEYS = {
+  start: "planner.briefing.start",
+  lodging: "planner.briefing.fromLodging",
+  carryOver: "planner.briefing.carryOver",
+} as const;
+
+export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: InsightPanelProps) {
   const t = useT();
+  const [lang] = useLanguage();
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const lines: BriefingLine[] = [];
+
+  if (briefing.start) {
+    lines.push({
+      key: "start",
+      icon: <Flag size={15} />,
+      content: {
+        key: START_BRIEFING_KEYS[briefing.start.kind],
+        params: { name: briefing.start.name },
+      },
+    });
+  }
+
+  if (briefing.end) {
+    lines.push({
+      key: "end",
+      icon: <Flag size={15} />,
+      content: { key: "planner.briefing.toLodging", params: { name: briefing.end.name } },
+    });
+  }
+
+  lines.push({
+    key: "stops",
+    icon: <MapPin size={15} />,
+    content: { key: "planner.briefing.stops", params: { count: briefing.stopCount } },
+  });
+
+  if (briefing.travel) {
+    lines.push({
+      key: "travel",
+      icon: <Route size={15} />,
+      content: {
+        key: "planner.briefing.travel",
+        params: {
+          km: briefing.travel.distanceKm.toFixed(1),
+          duration: formatDuration(briefing.travel.minutes, lang),
+        },
+      },
+    });
+  }
+
+  if (briefing.longestLeg) {
+    lines.push({
+      key: "longest",
+      icon: <Timer size={15} />,
+      content: {
+        key: "planner.briefing.longest",
+        params: {
+          label: briefing.longestLeg.label,
+          km: briefing.longestLeg.distanceKm.toFixed(1),
+          duration: formatDuration(briefing.longestLeg.minutes, lang),
+        },
+      },
+    });
+  }
+
+  for (const [index, content] of buildServerBriefingLines(notes, unscheduled, lang).entries()) {
+    lines.push({ key: `note-${index}`, icon: <Info size={15} />, content });
+  }
+
   return (
-    <section className="insight-panel">
-      <div className="insight-panel__header">
-        <div className="insight-panel__icon">
-          <AlertTriangle size={24} />
-        </div>
-        <div>
-          <p className="eyebrow">{t("planner.insight.eyebrow")}</p>
-          <h2>{t("planner.insight.title")}</h2>
-        </div>
+    <section className={`insight-panel${expanded ? " is-expanded" : ""}`} aria-labelledby="route-briefing-title">
+      <div className="insight-panel__heading">
+        <h3 id="route-briefing-title">{t("planner.insight.title", { day: dayNumber })}</h3>
+        <button
+          type="button"
+          className="insight-panel__toggle"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {t(expanded ? "common.collapse" : "common.showMore")}
+        </button>
       </div>
-
-      <div className="insight-panel__list">
-        {insights.length === 0 ? (
-          <article className="insight-card">
-            <div>
-              <h3>{t("planner.insight.waiting")}</h3>
-              <p>{t("planner.insight.waitingHint")}</p>
-            </div>
-          </article>
-        ) : null}
-
-        {insights.map((item) => (
-          <article key={item.title} className="insight-card">
-            <div className="insight-card__icon">{renderIcon(item.iconKey)}</div>
-            <div>
-              <h3>{item.title}</h3>
-              <p>{item.description}</p>
-            </div>
-          </article>
+      <ul id={listId} className="insight-panel__list">
+        {lines.map(({ key, icon, content }) => (
+          <li key={key} className="insight-card">
+            <span className="insight-card__icon" aria-hidden="true">{icon}</span>
+            <p>{"text" in content ? content.text : emphasize(t(content.key), content.params)}</p>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

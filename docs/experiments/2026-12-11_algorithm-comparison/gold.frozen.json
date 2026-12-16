@@ -1,0 +1,1313 @@
+{
+ "64F5JuWBVis": [
+  {
+   "name": "성미산로",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "광흥창역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "신수동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "상수역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "홍대",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "버티고개역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "남산도서관",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "남산",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "후암동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "여의도",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "성수동",
+   "variants": [
+    "성수"
+   ],
+   "both": true
+  },
+  {
+   "name": "롯데월드타워",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "그랜드 하얏트",
+   "variants": [
+    "Grand Hyatt Seoul"
+   ],
+   "both": true
+  },
+  {
+   "name": "남산 케이블카",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "북측순환로",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "산방비빔밥",
+   "variants": [
+    "Mokmyeoksanbang"
+   ],
+   "both": true
+  },
+  {
+   "name": "명동역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Myeongdong Cathedral",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "가무",
+   "variants": [
+    "Gamoo"
+   ],
+   "both": true
+  },
+  {
+   "name": "Onion Myeongdong",
+   "variants": [
+    "어니언",
+    "명동점"
+   ],
+   "both": true
+  },
+  {
+   "name": "롯데백화점",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "충무로",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Namsangol Hanok Village",
+   "variants": [
+    "한옥마을"
+   ],
+   "both": true
+  },
+  {
+   "name": "옥인동 가옥",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "윤택영의 재실",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "관훈동 민씨 가옥",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "도편수 이승업의 집",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "퇴계로",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "을지로3가",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "을지로",
+   "variants": [
+    "Euljiro"
+   ],
+   "both": true
+  },
+  {
+   "name": "세운상가",
+   "variants": [
+    "Sewoon Cheonggye Arcade"
+   ],
+   "both": true
+  },
+  {
+   "name": "대림상가",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "청계상가",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "청계천",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "종로3가",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "종묘",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "을지로4가",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "우래옥",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "보광동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "헬카페",
+   "variants": [
+    "Hell Cafe Music"
+   ],
+   "both": true
+  },
+  {
+   "name": "산청 흑돼지 숯불구이",
+   "variants": [
+    "Sancheong Charcoal Garden Euljiro"
+   ],
+   "both": true
+  },
+  {
+   "name": "올디스 타코",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "안국",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "ettorah",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Doduk & Kyubum",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Sanji",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Namsan Sky Forest Trail",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Sunset Observatory",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Ruli Coffee",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Deli Manjoo",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "cashmere coffee",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "separate spaces",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Beolsae",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "oxo cam",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "dream camera",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "pilseungsa",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "record stock",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Philosophy Lounge",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Dalmaji Plaza BBQ",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "서울타워",
+   "variants": [
+    "Namsan Seoul Tower"
+   ],
+   "both": true
+  },
+  {
+   "name": "nez",
+   "variants": [
+    "네즈"
+   ],
+   "both": true
+  },
+  {
+   "name": "onlaeng",
+   "variants": [
+    "온랭"
+   ],
+   "both": true
+  },
+  {
+   "name": "돈가스 거리",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "로얄호텔",
+   "variants": [
+    "로얄호텔 라운지"
+   ],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "명동",
+   "variants": [
+    "Myeongdong"
+   ],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "마포",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  }
+ ],
+ "AgrgPlmfmyw": [
+  {
+   "name": "훈다이 해변",
+   "variants": [
+    "Haeundae Beach",
+    "훈다이"
+   ],
+   "both": true
+  },
+  {
+   "name": "메이포 역",
+   "variants": [
+    "Mipo railway walk"
+   ],
+   "both": true
+  },
+  {
+   "name": "송도",
+   "variants": [
+    "Songdo Beach",
+    "송비치"
+   ],
+   "both": true
+  },
+  {
+   "name": "웨이브 파크",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "가몬",
+   "variants": [
+    "Gamcheon Culture Village"
+   ],
+   "both": true
+  },
+  {
+   "name": "홍용아",
+   "variants": [
+    "Haedong Yonggungsa Temple"
+   ],
+   "both": true
+  },
+  {
+   "name": "울롱고",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  },
+  {
+   "name": "스카이 캡슐",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "비치 트레인",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "어린 왕자 전망대",
+   "variants": [
+    "새로운 어린 왕자 전망대"
+   ],
+   "both": false,
+   "from": "B"
+  }
+ ],
+ "bGHQrPGEi5c": [
+  {
+   "name": "연희동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "연남동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "삼성 인터컨티넨탈 호텔",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "현대백화점",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "코엑스",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "스타벅스 도서관",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "을지로",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "안국",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "북촌",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "한남동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "후암동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "용산",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "제로 스페이스",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "유유 맨션",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "신세계 본점",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "투티에",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  },
+  {
+   "name": "조계사",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  },
+  {
+   "name": "명동",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  }
+ ],
+ "FHymFD5HC9s": [
+  {
+   "name": "하네다 공항",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "스카이트리",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "아카사카",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "1 Hotel Tokyo",
+   "variants": [
+    "더 원 호텔",
+    "1 Hotel"
+   ],
+   "both": true
+  },
+  {
+   "name": "히에 신사",
+   "variants": [
+    "hie shrine"
+   ],
+   "both": true
+  },
+  {
+   "name": "아오야마",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "히로오",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "도쿄 타워",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "신주쿠",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "굿굿낫배드",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "카멜백",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "수프 스톡",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "21_21 디자인 사이트",
+   "variants": [
+    "21_21 design sight"
+   ],
+   "both": true
+  },
+  {
+   "name": "도버 스트리트 마켓",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "봉겐 커피",
+   "variants": [
+    "봉겐",
+    "bongen honmaru"
+   ],
+   "both": true
+  },
+  {
+   "name": "긴자",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "긴자 식스",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "츠타야",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "더 로프트",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "미츠코시",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "하코쿠",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "램버트 말차",
+   "variants": [
+    "lambert matcha",
+    "램버트"
+   ],
+   "both": true
+  },
+  {
+   "name": "니니",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  }
+ ],
+ "TLTEw_DzmlE": [
+  {
+   "name": "을지로",
+   "variants": [
+    "Euljiro"
+   ],
+   "both": true
+  },
+  {
+   "name": "비리아 타코",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "대학로",
+   "variants": [
+    "Daehak-ro"
+   ],
+   "both": true
+  },
+  {
+   "name": "낙산공원",
+   "variants": [
+    "Naksan Park"
+   ],
+   "both": true
+  },
+  {
+   "name": "안국",
+   "variants": [
+    "Anguk"
+   ],
+   "both": true
+  },
+  {
+   "name": "북촌",
+   "variants": [
+    "Bukchon"
+   ],
+   "both": true
+  },
+  {
+   "name": "북촌 한옥마을",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "남산 타워",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "부암동",
+   "variants": [
+    "Buam-dong"
+   ],
+   "both": true
+  },
+  {
+   "name": "북악산",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "인왕산",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Cheongun Literary Library",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "한국 전통 음악 박물관",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  }
+ ],
+ "OQrux86ZnwY": [
+  {
+   "name": "스타필드 도서관",
+   "variants": [
+    "Starfield Library"
+   ],
+   "both": true
+  },
+  {
+   "name": "강남스타일 조형물",
+   "variants": [
+    "Gangnam Style Sculpture"
+   ],
+   "both": true
+  },
+  {
+   "name": "경복궁",
+   "variants": [
+    "Gyeongbokgung Palace"
+   ],
+   "both": true
+  },
+  {
+   "name": "북촌 한옥마을",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "명동역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "남산",
+   "variants": [
+    "Namsan Mountain"
+   ],
+   "both": true
+  },
+  {
+   "name": "남산서울타워",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "델리만주",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "롯데몰",
+   "variants": [],
+   "both": true
+  }
+ ],
+ "qixDTptkwvg": [
+  {
+   "name": "Weave Residences - Roppongi",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Roppongi-itchome",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "شينجوكو",
+   "variants": [
+    "Shinjuku"
+   ],
+   "both": true
+  },
+  {
+   "name": "شيبويا",
+   "variants": [
+    "Shibuya"
+   ],
+   "both": true
+  },
+  {
+   "name": "هاراجوكو",
+   "variants": [
+    "Harajuku"
+   ],
+   "both": true
+  },
+  {
+   "name": "آيم دونات",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "Tsukiji market",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "ناريتا",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "أونيتسوكا تايجر",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  }
+ ],
+ "_N3stlPih4U": [
+  {
+   "name": "부산역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "자갈치역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "백화양곱창",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "남포동",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "엘라보라도",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "국제시장",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "신영사",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "은삔",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "깡통시장",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "모모타로",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "밀곳베이커리",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "보수동 책방골목",
+   "variants": [
+    "보수동"
+   ],
+   "both": true
+  },
+  {
+   "name": "러브앤커뮤니케이션",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "라마다앙코르 부산역호텔",
+   "variants": [
+    "라마다호텔"
+   ],
+   "both": true
+  },
+  {
+   "name": "전포동",
+   "variants": [
+    "전포동소품샵"
+   ],
+   "both": true
+  },
+  {
+   "name": "전포역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "브라켓테이블",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "이우이에",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "누셀렉",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "사랑의이름으로",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "파니에 광안점",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "코지모지",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "브리즈아카이브",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "나가하마만게츠 광안리점",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "광안리",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "영도",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "다대포해수욕장",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "모모스커 피 로스터리&커피바",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "톤섬",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "흰여울문화마을",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "이송도전망대",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "태종대",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "해양박물관",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "부산항대교",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "오륙도",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "송도해수욕장",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "거북섬",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "차이나타운",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "평산옥",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "해운대",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "피자거리",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "이재모",
+   "variants": [
+    "이재모피자"
+   ],
+   "both": true
+  },
+  {
+   "name": "광안역",
+   "variants": [],
+   "both": false,
+   "from": "A"
+  }
+ ],
+ "nXgT5av9wXI": [
+  {
+   "name": "카운 밀면",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "콩카페",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "송도",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "해운대",
+   "variants": [
+    "해운데"
+   ],
+   "both": true
+  },
+  {
+   "name": "전포역 8번출구",
+   "variants": [
+    "전포역"
+   ],
+   "both": true
+  },
+  {
+   "name": "전포거리",
+   "variants": [
+    "전포"
+   ],
+   "both": true
+  },
+  {
+   "name": "쯔양님 곱창집",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "형제식품",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "파니에",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "보보카",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "북촌",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "광안리",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "이태원",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "해방촌",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "명동",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  },
+  {
+   "name": "고더샵",
+   "variants": [],
+   "both": false,
+   "from": "B"
+  }
+ ],
+ "_uaLI7-UzJg": [
+  {
+   "name": "서울역",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "해운대",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "시클라우드 호텔",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "광안 다찌",
+   "variants": [
+    "gwangan dazzi"
+   ],
+   "both": true
+  },
+  {
+   "name": "광안리 해변",
+   "variants": [
+    "gwangalli beach"
+   ],
+   "both": true
+  },
+  {
+   "name": "해운대 시장",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "삼영주방",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "설빙",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "할매국밥",
+   "variants": [
+    "dweji gukbap"
+   ],
+   "both": true
+  },
+  {
+   "name": "아비베레",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "빈티지 38",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "전포 카페거리",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "메이스토어 셀렉트숍",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "러브 이즈 기빙 하트베어",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "오브젝트 서면",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "#파인드",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "루프트",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "고래사어묵",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "감천문화마을",
+   "variants": [
+    "gamcheon culture village"
+   ],
+   "both": true
+  },
+  {
+   "name": "커피 잇 하우스",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "국제시장",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "BIFF 광장",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "신세계 센텀시티",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "레이브 스튜디오",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "오도넛",
+   "variants": [],
+   "both": true
+  },
+  {
+   "name": "밀양순대돼지국밥",
+   "variants": [],
+   "both": true
+  }
+ ]
+}

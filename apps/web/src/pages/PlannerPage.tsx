@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { PlannerStop } from "@travel/shared";
+import { InsightPanel } from "@/components/planner/InsightPanel";
 import { JourneyAnchorCard } from "@/components/planner/JourneyAnchorCard";
 import { PlannerCanvas } from "@/components/planner/PlannerCanvas";
 import { TimelineStopCard } from "@/components/planner/TimelineStopCard";
@@ -19,7 +20,9 @@ import { WeatherPanel } from "@/components/planner/WeatherPanel";
 import { DAY_LINE_VARS, getDayAccent } from "@/lib/dayAccent";
 import { PlaceDetailSheet } from "@/components/places/PlaceDetailSheet";
 import type { PlaceDetail } from "@/lib/placesApi";
-import { buildPreviewTripDetail, reorderStops } from "@/lib/plannerPreview";
+import { reorderStops } from "@/lib/plannerPreview";
+import { buildTimelineLegs, getVisitStops } from "@/lib/plannerTimeline";
+import { buildRouteBriefing, getStartKind, narrowUnscheduledToStops } from "@/lib/routeBriefing";
 import { fetchSession } from "@/lib/authApi";
 import {
   fetchTripDetail,
@@ -57,29 +60,6 @@ function getSegmentModeLabel(mode?: string) {
     default:
       return null;
   }
-}
-
-function getParkingHintForStop(
-  stopIndex: number,
-  routeSegments: PlannerRouteSegment[],
-  hasStartPoint: boolean,
-) {
-  const nextSegmentIndex = hasStartPoint ? stopIndex + 1 : stopIndex;
-  const nextSegment = routeSegments[nextSegmentIndex];
-
-  if (nextSegment?.mode !== "walk") {
-    return null;
-  }
-
-  const previousSegmentIndex = hasStartPoint ? stopIndex : stopIndex - 1;
-  const previousSegment =
-    previousSegmentIndex >= 0 ? routeSegments[previousSegmentIndex] : null;
-
-  if (previousSegment?.mode === "walk") {
-    return null;
-  }
-
-  return translate("planner.parkAndWalk");
 }
 
 function formatStartDate(dateValue: string) {
@@ -364,7 +344,7 @@ export function PlannerPage() {
   }
 
   async function handleDropReorder(targetStop: PlannerStop) {
-    if (!tripId || !tripDetail || !draggingStopId || draggingStopId === targetStop.id) {
+    if (!tripId || !tripDetail || isReordering || !draggingStopId || draggingStopId === targetStop.id) {
       setDraggingStopId(null);
       setDropTargetStopId(null);
       return;
@@ -372,9 +352,7 @@ export function PlannerPage() {
 
     const previousDetail = tripDetail;
     const reorderedStops = reorderStops(previousDetail.stops, draggingStopId, targetStop.id);
-    const previewDetail = buildPreviewTripDetail(previousDetail, reorderedStops);
 
-    setTripDetail(previewDetail);
     setDraggingStopId(null);
     setDropTargetStopId(null);
     setIsReordering(true);
@@ -386,9 +364,12 @@ export function PlannerPage() {
         previousDetail.selectedDayNumber,
         reorderedStops.map((stop) => stop.id),
       );
-      setTripDetail(result.trip);
+      setTripDetail((current) =>
+        current?.trip.id === tripId && current.selectedDayNumber === previousDetail.selectedDayNumber
+          ? result.trip
+          : current,
+      );
     } catch (reorderError) {
-      setTripDetail(previousDetail);
       setError(
         reorderError instanceof Error
           ? reorderError.message
@@ -400,8 +381,15 @@ export function PlannerPage() {
   }
 
   const currentStops: PlannerStop[] = tripDetail?.stops ?? [];
+  const unscheduledIds = tripDetail?.unscheduled?.stopIds;
   const currentRouteSegments: PlannerRouteSegment[] = tripDetail?.routeSegments ?? [];
+  const timelineLegs = buildTimelineLegs(
+    currentStops, currentRouteSegments, tripDetail?.briefingNotes, unscheduledIds,
+  );
+  const visitStops = getVisitStops(currentStops, unscheduledIds);
+  const dayUnscheduled = narrowUnscheduledToStops(tripDetail?.unscheduled, currentStops);
   const startPoint = tripDetail?.tripConfig.startPoint ?? null;
+  const startSegment = currentRouteSegments.find(({ id }) => id.startsWith("start-"));
   const displayStopsCount = currentStops.length;
   const currentSummary = tripDetail?.summary ?? emptySummary;
   const weatherLocationName = getWeatherPoint(tripDetail)?.locationName;
@@ -413,7 +401,18 @@ export function PlannerPage() {
   );
   const isSaved = Boolean(tripDetail?.trip.isSaved);
   const selectedDayAccent = getDayAccent(tripDetail?.selectedDayNumber ?? 1);
-  const isCarryOverStart = (tripDetail?.selectedDayNumber ?? 1) > 1 && Boolean(startPoint);
+  const startKind = getStartKind(tripDetail?.selectedDayNumber ?? 1, startPoint);
+  const routeBriefing = buildRouteBriefing({
+    stops: currentStops,
+    routeSegments: currentRouteSegments,
+    startPoint,
+    startKind,
+    endPoint: tripDetail?.tripConfig.endPoint ?? null,
+    unscheduledIds,
+  });
+  const hasBriefing = displayStopsCount > 0 || Boolean(
+    tripDetail?.briefingNotes?.length || dayUnscheduled,
+  );
 
   return (
     <div className="planner-page">
@@ -512,25 +511,18 @@ export function PlannerPage() {
                     title={startPoint.name}
                     address={startPoint.address}
                     index="S"
-                    showConnector={currentStops.length > 0}
-                    moveModeLabel={getSegmentModeLabel(currentRouteSegments[0]?.mode)}
-                    moveMinutes={currentRouteSegments[0]?.travelMinutes ?? currentStops[0]?.travelMinutes}
+                    showConnector={visitStops.length > 0}
+                    moveModeLabel={getSegmentModeLabel(startSegment?.mode)}
+                    moveMinutes={startSegment?.travelMinutes ?? visitStops[0]?.travelMinutes}
                     accent={selectedDayAccent}
-                    label={isCarryOverStart ? t("planner.anchor.carryOver") : t("planner.anchor.start")}
-                    statusLabel={isCarryOverStart ? t("planner.anchor.linked") : t("planner.anchor.fixed")}
-                    chipLabel={isCarryOverStart ? t("planner.anchor.nextDayStart") : t("planner.anchor.optimizeStart")}
+                    label={t(`planner.anchor.${startKind}`)}
+                    statusLabel={startKind === "start" ? t("planner.anchor.fixed") : t("planner.anchor.linked")}
+                    chipLabel={startKind === "start" ? t("planner.anchor.optimizeStart") : t("planner.anchor.nextDayStart")}
                   />
                 ) : null}
                 {currentStops.map((stop, index) => {
                   const isLastStop = index === currentStops.length - 1;
-                  const hasStartPoint = Boolean(startPoint);
-                  const nextSegmentIndex = hasStartPoint ? index + 1 : index;
-                  const nextSegment = !isLastStop ? currentRouteSegments[nextSegmentIndex] : undefined;
-                  const parkingHint = getParkingHintForStop(
-                    index,
-                    currentRouteSegments,
-                    hasStartPoint,
-                  );
+                  const { segment, parkAndWalk, travelMinutes, freeTime } = timelineLegs[index];
 
                   return (
                     <TimelineStopCard
@@ -538,8 +530,11 @@ export function PlannerPage() {
                       stop={stop}
                       index={index + 1}
                       last={isLastStop}
-                      moveModeLabel={getSegmentModeLabel(nextSegment?.mode)}
-                      parkingHint={parkingHint}
+                      moveModeLabel={getSegmentModeLabel(segment?.mode)}
+                      moveMinutes={travelMinutes}
+                      freeTime={freeTime}
+                      parkingHint={parkAndWalk ? t("planner.parkAndWalk") : null}
+                      unscheduled={unscheduledIds?.includes(stop.id)}
                       accent={getDayAccent(stop.dayNumber ?? tripDetail?.selectedDayNumber ?? 1)}
                       onOpenDetail={() => {
                         setSelectedPlaceId(stop.placeId ?? stop.providerPlaceId ?? stop.id);
@@ -569,6 +564,15 @@ export function PlannerPage() {
                 })}
               </>
             )}
+            {tripDetail && hasBriefing ? (
+              <InsightPanel
+                key={`${tripDetail.trip.id}-${tripDetail.selectedDayNumber}`}
+                briefing={routeBriefing}
+                dayNumber={tripDetail.selectedDayNumber}
+                notes={tripDetail.briefingNotes}
+                unscheduled={dayUnscheduled}
+              />
+            ) : null}
           </article>
 
           <WeatherPanel

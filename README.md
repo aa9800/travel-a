@@ -15,7 +15,7 @@
 
 TripFlow reads a travel video's subtitles, pulls out the places it mentions, and lets you drop them onto the days of your trip. The map shows the selected day's route in that day's colour, with travel time and distance between stops, so you can see whether a day actually works before you go. Finished routes can be shared, and other travellers can import ("fork") them into their own trip.
 
-> Team graduation project. [한국어 요약은 아래에 있습니다.](#한국어-요약)
+> Graduation project. [한국어 요약은 아래에 있습니다.](#한국어-요약)
 
 ## Screenshots
 
@@ -106,13 +106,25 @@ If port 3306 is already taken by a local MySQL, start with `MYSQL_PORT=3307 dock
 
 The demo database lives in the `mysql-data` Docker volume, and Redis state lives in `redis-data`. **Warning:** `docker compose down -v` deletes both `mysql-data` and `redis-data` (all accounts, trips, sessions, and daily cap counts). To wipe and reset everything: `docker compose down -v && docker compose up -d --wait` (prepend `MYSQL_PORT=3307` to `docker compose up` if using port 3307).
 
+Schema migrations in `apps/api/src/database/sql/` run automatically only on an empty `mysql-data` volume. After pulling a version that adds a migration (for example `019_trip_stop_time_lock.sql`), apply the new files to an existing volume before starting the API; each file checks for its own changes and can be run more than once:
+
+```bash
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"' < apps/api/src/database/sql/019_trip_stop_time_lock.sql
+```
+
 Create an admin account (the seed contains no loginable accounts; prepend `MYSQL_PORT=3307` if you changed the MySQL port):
 
 ```bash
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at-least-12-characters' node tools/create-admin.mjs
 ```
 
-API keys are optional, and server keys (`apps/api/.env`, used for place resolution, Gemini, and car/taxi routing) are separate from browser map keys (`apps/web/.env`, used for map rendering and browser place search). Without a Gemini key, place extraction runs only the rule-based matcher on the subtitles (with a Gemini key, both Gemini and the rule-based matcher run and their candidates are merged). Without server route keys, car and taxi legs fall back to Haversine estimates (walk, subway, and bus legs always use Haversine estimates even when keys are set). Without browser map keys, the web app falls back to the schematic route map. See `apps/api/.env.example` and `apps/web/.env.example`.
+API keys are optional, and server keys (`apps/api/.env`, used for place resolution, Gemini, and car/taxi routing) are separate from browser map keys (`apps/web/.env`, used for map rendering and browser place search). Without a Gemini key, place extraction runs only the rule-based matcher on the subtitles (with a Gemini key, both Gemini and the rule-based matcher run and their candidates are merged). Without server route keys, car and taxi map segments use straight-line geometry. Without browser map keys, the web app falls back to the schematic route map. See `apps/api/.env.example` and `apps/web/.env.example`.
+
+Automatic itinerary optimization uses a local OSRM travel matrix with straight-line estimates when OSRM is unavailable (point `OSRM_CAR_URL` and `OSRM_FOOT_URL` in `apps/api/.env` at your OSRM servers; the defaults are listed in `apps/api/.env.example`). Set `TRIPFLOW_OPTIMIZER=legacy` to use the previous optimizer or `TRIPFLOW_MATRIX=estimate` to bypass OSRM and the matrix cache. Manual reordering keeps your order and falls back to the previous optimizer if the new one fails.
+
+Place profiles and opening hours come from `tools/places/`: run `build-profiles.mjs` first, then `import-tourapi.mjs` (needs `TOUR_API_KEY`, a data.go.kr service key for 한국관광공사 TourAPI 4.0).
+
+The scheduling integration, shared database access, and route segments live in `apps/api/src/modules/trips/` in `realisticPipeline.js`, `tripOptimizationStore.js`, `tripRouteInputs.js`, and `tripRouteSegments.js`. Both optimizers use the fallback formulas in `apps/api/src/modules/routing/travelEstimate.js`.
 
 Kakao's JavaScript SDK does not accept `localhost` or `127.0.0.1` as a registered domain. To see the real Kakao map locally, register `http://tripflow.localhost:5173` as a JavaScript SDK domain for your Kakao app, set `VITE_KAKAO_MAP_JS_KEY` in `apps/web/.env`, add `http://tripflow.localhost:5173` to `CLIENT_ORIGIN` in `apps/api/.env`, and open the app at `http://tripflow.localhost:5173` (browsers resolve `*.localhost` to your machine, and Vite allows it by default). Restart the API after editing `apps/api/.env` (the watcher does not reload `.env`), leave `VITE_API_BASE_URL` unset or point it at `http://tripflow.localhost:4000/api` so the session cookie stays same-site, and keep port 5173 free (`npm run dev:web -- --port 5173 --strictPort` fails fast instead of moving to another port).
 
@@ -120,15 +132,18 @@ To stay within Google's monthly free tiers, the API enforces daily call caps tha
 
 Gemini's free-tier daily limit is not published as a fixed number (Google AI Studio shows it per project), so the Gemini cap is only an app-side guard. Create the Gemini key in a project with no billing account linked: free-tier requests are never billed, and requests past Google's own free limit are rejected (HTTP 429) instead of charged.
 
-## Team and my role
+## Data sources
 
-TripFlow started as a university graduation project built together by a small team, without a strict split of who wrote which part. I led the team and drove the overall planning and the content and UX design of the service.
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License (ODbL). It is used for walking and driving times (OSRM) and for some opening hours and cuisine tags.
+- Opening hours for some places: 한국관광공사 TourAPI 4.0, via the [공공데이터포털](https://www.data.go.kr/).
 
-In 2026 I took the project over on my own and reworked it for release: a security pass with a new test suite, a one-command Docker setup, an English/Korean interface, and a full redesign. I did this rework with AI coding assistants (Claude Code), directing the changes and reviewing each one.
+## About this project
+
+TripFlow is my university graduation project. I planned and built it myself, with a little help from a friend, using AI coding tools (Claude Code and agy) along the way.
 
 ## 한국어 요약
 
-TripFlow는 유튜브 여행 영상의 자막에서 장소를 뽑아, 날짜별 일정과 지도 위 동선으로 정리해 주는 여행 플래너입니다. 팀원들과 함께 만든 졸업작품이며, 저는 팀장으로서 전체 기획과 서비스의 내용·화면 설계를 이끌었습니다. 2026년에는 혼자 프로젝트를 이어받아 보안 수정과 시험, Docker 실행 환경, 한·영 화면, 전체 리디자인을 했습니다. 이 작업은 AI 코딩 도구(Claude Code)를 써서 제가 방향을 정하고 변경마다 검토하며 진행했습니다.
+TripFlow는 유튜브 여행 영상의 자막에서 장소를 뽑아, 날짜별 일정과 지도 위 동선으로 정리해 주는 여행 플래너입니다. 제가 졸업작품으로 기획하고 만든 개인 프로젝트이며, 친구가 조금 도와주었고 개발에는 AI 코딩 도구(Claude Code, agy)를 활용했습니다.
 
 1. **추출:** 유튜브 링크를 넣으면 `yt-dlp`로 자막을 받아 규칙 기반 추출과 선택적 Gemini 추출을 함께 돌려 결과를 합치고, 국내는 카카오맵을 먼저 조회(실패 시 Google KR 폴백), 해외는 Google 지도로 맞춰 후보를 보여 줍니다. 위치를 확인하지 못한 후보는 저장할 수 없습니다.
 2. **일자 배치:** 여행 지역, 일수(1~14일, 시작일은 오늘로 자동 설정), 점심·저녁 시각, 이동 수단, 출발지를 정하고 저장한 장소를 일차별로 배치합니다.

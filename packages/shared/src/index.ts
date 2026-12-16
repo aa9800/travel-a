@@ -56,12 +56,14 @@ export type PlannerStop = {
   providerUrl?: string;
   openingHours?: string[];
   time: string;
+  departureTime?: string;
   congestion: number;
   stayMinutes: number;
   travelMinutes: number;
   transportType?: string;
   stopOrder?: number;
   dayNumber?: number;
+  dayLocked?: 0 | 1;
   distanceKm?: number;
   forked?: boolean;
   position: {

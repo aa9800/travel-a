@@ -44,6 +44,27 @@ services:
       retries: 5
       start_period: 5s
 
+  # Local OSRM routers for travel times. Data is prepared outside Git (docker/osrm/README.md).
+  osrm-car:
+    image: osrm/osrm-backend:v5.25.0
+    container_name: tripflow-osrm-car
+    restart: unless-stopped
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "200", "/data/korea.osrm"]
+    ports:
+      - "127.0.0.1:5001:5000"
+    volumes:
+      - ${OSRM_DATA:-${HOME}/data/osrm}/car:/data:ro
+
+  osrm-foot:
+    image: osrm/osrm-backend:v5.25.0
+    container_name: tripflow-osrm-foot
+    restart: unless-stopped
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "200", "/data/korea.osrm"]
+    ports:
+      - "127.0.0.1:5002:5000"
+    volumes:
+      - ${OSRM_DATA:-${HOME}/data/osrm}/foot:/data:ro
+
 volumes:
   mysql-data:
   redis-data:

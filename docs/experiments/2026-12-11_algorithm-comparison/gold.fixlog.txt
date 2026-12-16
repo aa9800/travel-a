@@ -1,0 +1,14 @@
+input gold.json sha256 1b6734d50aebda4776fd2edd5bd6a418d5f6d1da499b967c8725eb4d234d4589
+64F5JuWBVis: drop 로얄호텔 라운지 (same place as 로얄호텔)
+64F5JuWBVis: add variant 로얄호텔 라운지 to 로얄호텔 (merged duplicate)
+AgrgPlmfmyw: drop 새로운 어린 왕자 전망대 (same place as 어린 왕자 전망대)
+AgrgPlmfmyw: add variant 새로운 어린 왕자 전망대 to 어린 왕자 전망대 (merged duplicate)
+FHymFD5HC9s: drop 니니로 (particle attached; 니니 kept)
+FHymFD5HC9s: drop 도쿄 모노레일 (transit line, not a place)
+bGHQrPGEi5c: drop 지하상가 1번 출구 (generic exit)
+TLTEw_DzmlE: drop 세븐일레븐 (brand, no specific branch)
+OQrux86ZnwY: remove variant Hanok village photo booth from 북촌 한옥마을 (a booth, not the village)
+OQrux86ZnwY: remove variant Lotte Mall Christmas Market from 롯데몰 (an event inside the mall, not the mall)
+nXgT5av9wXI: drop 전포 (its only quote refers to 전포역, a separate item)
+_N3stlPih4U: remove variant 광안역 from 광안리 (is the name of item 광안역)
+output gold.frozen.json sha256 42a0a1e0f636c37e12d6ed13a9ae672cd04fce39c06d26ef5dad0f9038d352a7
