@@ -73,3 +73,10 @@ test("editing an automatic stop shows the default manual time; a locked stop kee
   assert.equal(locked.visitTimeMode, "manual");
   assert.equal(mapFormFromStop(savedStop).dayNumber, 2);
 });
+
+test("a locked stop saved as a lodging reopens with a usable manual time", () => {
+  // The preview shows a lodging as "자동 배정" while its lock stays on, so reopening it as a
+  // regular place must not put that label into the time input.
+  const form = mapFormFromStop({ ...savedStop, categoryKey: "lodging" as const, time: "자동 배정", timeLocked: 1, visitTimeMode: "manual" });
+  assert.equal(form.time, "10:00");
+});
