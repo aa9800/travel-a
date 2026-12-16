@@ -103,6 +103,16 @@ export function narrowUnscheduledToStops(
   };
 }
 
+/** The walking total repeats the travel line on an all-walking day, so it is shown only when it differs. */
+export function dropRepeatedWalkNotes(
+  notes: readonly PlannerBriefingNote[],
+  travel: RouteBriefing["travel"],
+): readonly PlannerBriefingNote[] {
+  if (!travel) return notes;
+  const travelKm = travel.distanceKm.toFixed(1);
+  return notes.filter((note) => !(note.noteKind === "walk" && note.details?.km?.toFixed(1) === travelKm));
+}
+
 export type BriefingLineContent = { key: MessageKey; params: TranslateParams } | { text: string };
 
 export function buildServerBriefingLines(
