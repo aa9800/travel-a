@@ -15,7 +15,7 @@ export type RouteBriefing = {
   /** Longest leg by travel time; only when there are at least two legs to compare. */
   longestLeg: { label: string; distanceKm: number; minutes: number } | null;
   start: { name: string; kind: StartKind } | null;
-  /** The carried lodging a middle day walks back to; its own lodging is already the last stop. */
+  /** The carried lodging the scheduler walked a middle day back to; its own lodging is already the last stop. */
   end: { name: string } | null;
 };
 
@@ -81,7 +81,7 @@ export function buildRouteBriefing({
     travel: distanceKm > 0 || minutes > 0 ? { distanceKm, minutes } : null,
     longestLeg,
     start: startPoint?.name ? { name: startPoint.name, kind: startKind } : null,
-    end: endPoint?.name ? { name: endPoint.name } : null,
+    end: endPoint?.name && visits.length > 0 ? { name: endPoint.name } : null,
   };
 }
 

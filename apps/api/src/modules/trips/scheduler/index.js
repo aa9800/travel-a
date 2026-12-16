@@ -91,8 +91,12 @@ function buildSchedule(model, state) {
         kmFromPrev: sim.lodging.km,
       });
     }
+    // A day that carries the previous night's lodging walks back to it after the last visit.
+    const returnTo = !night?.own && sim.lodging
+      ? { id: night.id, arrive: sim.lodging.arrive, travelMinutesFromPrev: sim.lodging.travelMinutes, kmFromPrev: sim.lodging.km }
+      : null;
     // Where the day starts: the previous night's lodging, or null (day 1, or no lodging yet).
-    return { startId: model.nights[dayIndex - 1]?.id ?? null, stops };
+    return { startId: model.nights[dayIndex - 1]?.id ?? null, stops, ...(returnTo && { returnTo }) };
   });
   const pool = new Set(state.pool);
   const unscheduled = model.places.filter(({ index }) => pool.has(index));

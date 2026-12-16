@@ -148,7 +148,26 @@ async function buildRealisticPlan(
       segmentCache,
       incomingLegs: day.visits,
     });
-    dayStartAnchor = toRouteAnchor(orderedNodes.at(-1)) ?? dayStartAnchor;
+    const { returnTo } = scheduled.days[dayIndex];
+    const lodgingStop = returnTo && stopsById.get(returnTo.id);
+    const lastAnchor = toRouteAnchor(orderedNodes.at(-1));
+    if (lodgingStop && lastAnchor) {
+      const lodgingIndex = matrixIndexById.get(returnTo.id);
+      const [segment] = await buildRouteSegments({
+        orderedNodes: [lodgingStop],
+        startAnchor: lastAnchor,
+        transportType,
+        travelRegion,
+        segmentCache,
+        incomingLegs: [{
+          ...returnTo,
+          mode: matrix.walkKm[previousIndex]?.[lodgingIndex] === returnTo.kmFromPrev ? "walk" : transportType,
+        }],
+      });
+      day.routeSegments.push({ ...segment, id: `${orderedNodes.at(-1).id}-return-${returnTo.id}` });
+      day.returnLodging = toRouteAnchor(lodgingStop);
+    }
+    dayStartAnchor = lastAnchor ?? dayStartAnchor;
   }
 
   const extraWarnings = scheduled.notes.map(({ kind, ...note }) => ({

@@ -412,36 +412,66 @@ test("a reorder picks the night's lodging from the new order", async (t) => {
   assert.equal(night.params[1], night.params[2]);
 });
 
-test("a middle day without its own lodging ends back at the carried lodging", async (t) => {
+test("a middle day that carries the night's lodging walks back to it, and the detail reads that from the saved result", async (t) => {
   const days = [...DAYS, { id: 103, day_number: 3, date: "2026-12-15" }];
-  const lodging = makeStop(202, DAYS[0], { category_key: "lodging", name: "숙소" });
-  const detailFor = async (dayNumber, dayStops) => {
-    setUp(t, {
-      handle: (sql) => {
-        if (/FROM trips/.test(sql)) {
-          return [[{ id: 99, days: 3, status: "optimized", start_date: days[0].date, end_date: days[2].date,
-            theme_json: { startPoint: START } }]];
-        }
-        if (/FROM trip_days/.test(sql)) return [days];
-        if (/td.day_number < \?/.test(sql)) return [[lodging]];
-        if (/td.day_number = \?/.test(sql)) return [dayStops];
-        if (/FROM trip_analyses/.test(sql)) return [[]];
-      },
-    });
-    return getTripDetail(5, 99, dayNumber);
-  };
+  const lodging = makeStop(202, DAYS[0], { category_key: "lodging", name: "숙소", day_locked: 1, lng: 126.982 });
+  const stops = [
+    makeStop(201, DAYS[0], { day_locked: 1 }),
+    lodging,
+    makeStop(203, DAYS[1], { day_locked: 1, lng: 126.985 }),
+    makeStop(204, days[2], { day_locked: 1, trip_day_id: 103, day_number: 3, lng: 126.986 }),
+  ];
+  const { calls } = setUp(t, {
+    stops,
+    handle: (sql, params) => {
+      if (/FROM trips/.test(sql)) {
+        return [[{ id: 99, days: 3, status: "optimized", start_date: days[0].date, end_date: days[2].date,
+          theme_json: { startPoint: START } }]];
+      }
+      if (/FROM trip_days/.test(sql)) return [days];
+      if (/SELECT id\s+FROM trip_analyses/.test(sql)) return [[{ id: 900 }]];
+      if (/WHERE id = \?\s+LIMIT 1/.test(sql) && /FROM trip_analyses/.test(sql)) {
+        const insert = calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql));
+        return [[{ total_travel_minutes: insert.params[3], warning_json: insert.params[6] }]];
+      }
+      if (/td.day_number < \?/.test(sql)) return [[lodging]];
+      if (/td.day_number = \?/.test(sql)) return [stops.filter(({ day_number }) => day_number === params[1])];
+    },
+  });
 
-  const middle = await detailFor(2, [makeStop(203, DAYS[1])]);
-  assert.equal(middle.tripConfig.startPoint.kind, "lodging");
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  const payload = analysisPayload(calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql)));
+  // Day 2 walks back to night 1's lodging: the leg is drawn and counted like any other.
+  assert.deepEqual(payload.routeSegmentsByDay["2"].map(({ id }) => id), ["start-203", "203-return-202"]);
+  assert.ok(payload.routeSegmentsByDay["2"][1].travelMinutes > 0);
+  assert.equal(payload.returnLodgingByDay["2"].name, "숙소");
+  // Day 1 ends at its own lodging as a stop, and the last day goes nowhere.
+  assert.equal(payload.returnLodgingByDay["1"], undefined);
+  assert.equal(payload.returnLodgingByDay["3"], undefined);
+
+  const middle = await getTripDetail(5, 99, 2);
   assert.deepEqual(
     { name: middle.tripConfig.endPoint?.name, kind: middle.tripConfig.endPoint?.kind },
     { name: "숙소", kind: "lodging" },
   );
-  // A day with its own lodging shows it as its last stop, and the last day goes nowhere.
-  const ownLodging = await detailFor(2, [makeStop(203, DAYS[1]), makeStop(204, DAYS[1], { category_key: "lodging" })]);
-  assert.equal(ownLodging.tripConfig.endPoint, null);
-  const lastDay = await detailFor(3, [makeStop(205, days[2])]);
-  assert.equal(lastDay.tripConfig.endPoint, null);
-  const emptyDay = await detailFor(2, []);
-  assert.equal(emptyDay.tripConfig.endPoint, null);
+  assert.ok(middle.routeSegments.some(({ id }) => id === "203-return-202"));
+  assert.equal((await getTripDetail(5, 99, 3)).tripConfig.endPoint, null);
+});
+
+test("without a saved scheduler result the detail names no lodging to return to", async (t) => {
+  const lodging = makeStop(202, DAYS[0], { category_key: "lodging", name: "숙소" });
+  setUp(t, {
+    handle: (sql) => {
+      if (/FROM trips/.test(sql)) {
+        return [[{ id: 99, days: 3, status: "draft", start_date: DAYS[0].date, end_date: "2026-12-15",
+          theme_json: { startPoint: START } }]];
+      }
+      if (/FROM trip_days/.test(sql)) return [[...DAYS, { id: 103, day_number: 3, date: "2026-12-15" }]];
+      if (/td.day_number < \?/.test(sql)) return [[lodging]];
+      if (/td.day_number = \?/.test(sql)) return [[makeStop(203, DAYS[1])]];
+    },
+  });
+  const detail = await getTripDetail(5, 99, 2);
+  assert.equal(detail.tripConfig.startPoint.kind, "lodging");
+  assert.equal(detail.tripConfig.endPoint, null);
 });

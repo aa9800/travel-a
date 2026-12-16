@@ -223,8 +223,9 @@ export async function saveTripOptimization(connection, userId, tripId, { days, e
   let stopCount = 0;
   let carClusterCount = 0;
   const routeSegmentsByDay = {};
+  const returnLodgingByDay = {};
 
-  for (const { dayRow, visits, unroutedStops, orderedStops, routeSegments, clusterCount = 0 } of days) {
+  for (const { dayRow, visits, unroutedStops, orderedStops, routeSegments, clusterCount = 0, returnLodging } of days) {
     const visitsById = new Map(visits.map((visit) => [visit.stop.id, visit]));
     const stops = orderedStops ?? [...visits.map(({ stop }) => stop), ...unroutedStops];
     for (const [index, stop] of stops.entries()) {
@@ -237,6 +238,7 @@ export async function saveTripOptimization(connection, userId, tripId, { days, e
     }
 
     routeSegmentsByDay[String(dayRow.day_number)] = routeSegments;
+    if (returnLodging) returnLodgingByDay[String(dayRow.day_number)] = returnLodging;
     const metrics = getRouteMetrics(routeSegments);
     totalDistanceKm += metrics.totalDistanceKm;
     totalTravelMinutes += metrics.totalTravelMinutes;
@@ -276,6 +278,7 @@ export async function saveTripOptimization(connection, userId, tripId, { days, e
       JSON.stringify({
         warnings: [...warnings, ...extraWarnings],
         routeSegmentsByDay,
+        returnLodgingByDay,
       }),
     ],
   );
