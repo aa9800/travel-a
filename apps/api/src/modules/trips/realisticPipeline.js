@@ -16,7 +16,7 @@ import {
   getDominantTransportType,
   isFixedDayStop,
   isLodgingStop,
-  normalizeTimeLocked,
+  stopTimeLock,
   parseTimeToMinutes,
   splitDayStopsForRouting,
   toRouteAnchor,
@@ -66,7 +66,7 @@ async function buildRealisticPlan(
       profile,
       stayMinutes: Number(stop.stay_minutes) || profile?.typicalStayMinutes || 60,
       fixedDay: isFixedDayStop(stop) ? dayIndexById.get(String(stop.trip_day_id)) + 1 : undefined,
-      fixedStartMinute: normalizeTimeLocked(stop.time_locked) === 1 ? parseTimeToMinutes(String(stop.arrival_time).slice(0, 5), null) : undefined,
+      fixedStartMinute: stopTimeLock(stop) === 1 ? parseTimeToMinutes(String(stop.arrival_time).slice(0, 5), null) : undefined,
     };
   });
   const transportType = getDominantTransportType(validStops);

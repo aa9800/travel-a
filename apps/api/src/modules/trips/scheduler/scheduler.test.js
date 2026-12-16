@@ -722,7 +722,7 @@ test("a reservation outside the day window widens that day instead of being igno
   assert.deepEqual(early.unscheduled, []);
   assert.equal(early.days[0].stops[0].id, "breakfast");
   assert.equal(early.days[0].stops[0].arrive, 510);
-  assert.ok(!early.notes.some((note) => note.kind === "fixed_time_ignored"));
+  assert.ok(!early.notes.some((note) => note.kind === "fixed_time_ignored" || note.kind === "wait"));
 
   const late = scheduleTrip(inputFor([{ id: "show", stayMinutes: 90, fixedDay: 1, fixedStartMinute: 1260 }], {
     days: [day(0, 600, 1200)],
@@ -732,7 +732,7 @@ test("a reservation outside the day window widens that day instead of being igno
   assert.ok(!late.notes.some((note) => note.kind === "fixed_time_ignored" || note.kind === "overtime"));
 });
 
-test("a reservation may run past the day end, must respect opening hours, and an ignored one names its day", () => {
+test("a reservation may run past the day end, must respect opening hours, and an unusable one is noted on its day", () => {
   const late = scheduleTrip(inputFor([{ id: "dinner", stayMinutes: 60, fixedDay: 1, fixedStartMinute: 1170 }], {
     days: [day(0, 600, 1200)],
   }));
@@ -744,11 +744,16 @@ test("a reservation may run past the day end, must respect opening hours, and an
   ]));
   assert.deepEqual(closed.unscheduled, ["opens-noon"]);
 
-  // Without a fixed day there is no day to widen, so the reservation is still ignored.
-  const ignored = scheduleTrip(inputFor([{ id: "x", name: "X", fixedStartMinute: 1300 }]));
+  // A start that is not a minute of the day cannot be applied: it is ignored with a note on its day.
+  const ignored = scheduleTrip(inputFor([{ id: "x", name: "X", fixedDay: 2, fixedStartMinute: 1500 }], {
+    days: [day(0), day(1)],
+  }));
   const note = ignored.notes.find((item) => item.kind === "fixed_time_ignored");
-  assert.equal(note.day, 1);
-  assert.deepEqual(note.details, { placeName: "X", time: "21:40" });
+  assert.equal(note.day, 2);
+  assert.deepEqual(note.details, { placeName: "X", time: "25:00" });
+  // Without a fixed day there is no day to stretch either.
+  const dayless = scheduleTrip(inputFor([{ id: "y", fixedStartMinute: 1300 }]));
+  assert.ok(dayless.notes.some((item) => item.kind === "fixed_time_ignored" && item.stopId === "y"));
 });
 
 test("each day ends at the night's lodging and the next day starts there", () => {
@@ -842,4 +847,43 @@ test("with two lodgings on a day only the last one is that night's lodging", () 
   const first = stops.find(({ id }) => id === "H1");
   assert.equal(first.depart - first.arrive, 30);
   assert.equal(result.days[1].startId, "H2");
+});
+
+test("a stretched day leaves just in time for its earliest reservation", () => {
+  // No start point: the first visit is reached without travel, so the day starts at 08:30 itself.
+  const noStart = scheduleTrip(inputFor([
+    { id: "breakfast", stayMinutes: 40, fixedDay: 1, fixedStartMinute: 510 },
+  ], { days: [day(0, 600, 1200)], leg: () => 25 }));
+  assert.equal(noStart.days[0].stops[0].arrive, 510);
+  assert.ok(!noStart.notes.some((note) => note.kind === "wait"));
+
+  // A later, far reservation does not pull the start earlier than the first one needs.
+  const two = scheduleTrip(inputFor([
+    { id: "near", stayMinutes: 60, fixedDay: 1, fixedStartMinute: 540 },
+    { id: "far", stayMinutes: 60, fixedDay: 1, fixedStartMinute: 900 },
+  ], {
+    days: [day(0, 600, 1200)],
+    startPoint: { id: "start" },
+    leg: (from, to) => (from === "start" && to === "far" ? 400 : 10),
+  }));
+  assert.deepEqual(two.unscheduled, []);
+  assert.deepEqual(two.days[0].stops.map(({ id, arrive }) => [id, arrive]), [["near", 540], ["far", 900]]);
+  assert.ok(!two.notes.some((note) => note.kind === "wait" && note.stopId === "near"));
+});
+
+test("a reservation that cannot happen does not stretch the day, and one past midnight is not overtime", () => {
+  // Closed at 08:00, so it is left out and the other stop keeps the 10:00 start.
+  const closed = scheduleTrip(inputFor([
+    { id: "closed", fixedDay: 1, fixedStartMinute: 480, profile: profile([{ weekday: 0, open: 720, close: 1080 }]) },
+    { id: "museum", stayMinutes: 60 },
+  ], { days: [day(0, 600, 1200)] }));
+  assert.deepEqual(closed.unscheduled, ["closed"]);
+  assert.ok(closed.days[0].stops[0].arrive >= 600);
+
+  const late = scheduleTrip(inputFor([{ id: "club", stayMinutes: 90, fixedDay: 1, fixedStartMinute: 1410 }], {
+    days: [day(0, 600, 1200)],
+  }));
+  assert.deepEqual(late.unscheduled, []);
+  assert.equal(late.days[0].stops[0].arrive, 1410);
+  assert.ok(!late.notes.some((note) => note.kind === "overtime"));
 });

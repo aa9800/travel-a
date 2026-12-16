@@ -1,7 +1,7 @@
 // Rows and the latest analysis turned into the trip detail the planner reads: pure, no database access.
 import { toDateOnly } from "../../lib/dateOnly.js";
 import { toSafeHttpUrl } from "../../lib/safeUrl.js";
-import { normalizeDayLocked, normalizeTimeLocked, parseJsonValue } from "./tripRouteInputs.js";
+import { normalizeDayLocked, parseJsonValue, stopTimeLock } from "./tripRouteInputs.js";
 import { normalizeLocationPoint, normalizePlaceProvider } from "./tripNormalize.js";
 
 export function getSelectedDayEndPoint(analysisRow, selectedDayNumber) {
@@ -47,8 +47,8 @@ export function mapStop(row) {
     transportType: row.transport_type,
     stopOrder: row.stop_order,
     dayNumber: row.day_number,
-    dayLocked: normalizeDayLocked(row.day_locked) || normalizeTimeLocked(row.time_locked),
-    timeLocked: normalizeTimeLocked(row.time_locked),
+    dayLocked: normalizeDayLocked(row.day_locked) || stopTimeLock(row),
+    timeLocked: stopTimeLock(row),
     distanceKm: Number(row.distance_km_from_prev),
     forked: Boolean(row.is_forked),
     position: {

@@ -157,7 +157,7 @@ export async function insertTripStop(
   const stopId = createId();
   const categoryLabel = CATEGORY_LABELS[categoryKey];
   const time = normalizeTime(payload.time ?? previousPlace?.arrivalTime?.toString().slice(0, 5), "10:00");
-  const locks = resolveStopLocks(payload, previousPlace);
+  const locks = resolveStopLocks(payload, previousPlace, categoryKey);
   const stayMinutes = normalizeInteger(payload.stayMinutes, { min: 0, max: 1440 });
   const travelMinutes = normalizeInteger(payload.travelMinutes, { min: 0, max: 720 });
   const congestion = 0;
@@ -454,7 +454,7 @@ export async function updateTripStop(userId, tripId, stopId, payload) {
         ? Number(stop.lng ?? 0)
         : normalizeDecimal(payload.lng, { min: -180, max: 180, precision: 7 });
     const time = normalizeTime(payload.time ?? String(stop.arrival_time).slice(0, 5), "10:00");
-    const locks = resolveStopLocks(payload, { dayLocked: stop.day_locked, timeLocked: stop.time_locked });
+    const locks = resolveStopLocks(payload, { dayLocked: stop.day_locked, timeLocked: stop.time_locked }, categoryKey);
     const stayMinutes = normalizeInteger(payload.stayMinutes ?? stop.stay_minutes, {
       min: 0,
       max: 1440,

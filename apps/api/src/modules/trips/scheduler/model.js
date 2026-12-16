@@ -31,21 +31,27 @@ function resolveStayMinutes(stop) {
 
 const MINUTES_PER_DAY = 24 * 60;
 
+// The fixed day (1-based) and the reserved start minute of a stop, as the scheduler applies them.
+// A reservation needs a fixed day and a whole minute within that calendar day.
+function parseReservation(stop, dayCount) {
+  const fixedDay = Number(stop.fixedDay);
+  const hasFixedDay = Number.isInteger(fixedDay) && fixedDay >= 1 && fixedDay <= dayCount;
+  const fixedStartGiven = stop.fixedStartMinute !== undefined && stop.fixedStartMinute !== null;
+  const fixedStartNumber = Number(stop.fixedStartMinute);
+  const valid = fixedStartGiven && hasFixedDay && Number.isInteger(fixedStartNumber) &&
+    fixedStartNumber >= 0 && fixedStartNumber < MINUTES_PER_DAY;
+  return { fixedDay, hasFixedDay, fixedStart: valid ? fixedStartNumber : null, fixedStartGiven, fixedStartNumber };
+}
+
 function buildPlace(stop, index, days) {
   const mealFit = resolveMealFit(stop);
   const canWaitForLunch = mealFitFor(mealFit, stop.categoryKey, "lunch");
-  const fixedDay = Number(stop.fixedDay);
-  const hasFixedDay = Number.isInteger(fixedDay) && fixedDay >= 1 && fixedDay <= days.length;
+  const { fixedDay, hasFixedDay, fixedStart, fixedStartGiven, fixedStartNumber } = parseReservation(stop, days.length);
   const stay = resolveStayMinutes(stop);
   const intervals = buildWeekdayIntervals(stop.profile);
   // A reservation: the visit starts exactly at this minute on the fixed day. buildModel has already
-  // stretched that day's window around it, so it is ignored only without a fixed day.
-  const fixedStartRaw = stop.fixedStartMinute;
-  const fixedStartGiven = fixedStartRaw !== undefined && fixedStartRaw !== null;
-  const fixedStartNumber = Number(fixedStartRaw);
-  const fixedStartDay = hasFixedDay ? days[fixedDay - 1] : null;
-  const hasFixedStart = fixedStartGiven && Number.isInteger(fixedStartNumber) && fixedStartDay !== null &&
-    fixedStartNumber >= fixedStartDay.startMinute && fixedStartNumber < fixedStartDay.endMinute;
+  // stretched that day's window around it.
+  const hasFixedStart = fixedStart !== null;
   const allowedDays = days.map((day, dayIndex) => {
     if (hasFixedDay && dayIndex + 1 !== fixedDay) return false;
     if (day.startMinute + stay > day.endMinute) return false;
@@ -63,7 +69,7 @@ function buildPlace(stop, index, days) {
     // 1-based day number; null when absent or out of range.
     fixedDay: hasFixedDay ? fixedDay : null,
     fixedDayInvalid: stop.fixedDay !== undefined && stop.fixedDay !== null && !hasFixedDay,
-    fixedStart: hasFixedStart ? fixedStartNumber : null,
+    fixedStart,
     fixedStartInvalid: fixedStartGiven && !hasFixedStart,
     fixedStartRequested: fixedStartGiven && Number.isFinite(fixedStartNumber) ? fixedStartNumber : null,
     intervals,
@@ -161,25 +167,38 @@ export function buildModel(input) {
       : (!isLastDay && previous) ? { ...previous, own: false } : null);
   }
 
-  // A reservation outranks the day window (user decision 2026-12-16): the day stretches to end after
-  // its latest reservation and to start early enough to reach its earliest one from where the day
-  // starts (the night's lodging or the start point; from any stop when the day carries on).
+  // A reservation outranks the day window (user decision 2026-12-16): the day ends after its latest
+  // reservation and starts just in time for its earliest one, leaving from where the day starts (the
+  // night's lodging or the start point; the slowest leg in when the day carries on from the day
+  // before; no travel when there is neither). A reservation the place is closed for stretches nothing.
   const minutes = input.matrix?.minutes ?? [];
+  const legMinutes = (from, to) => {
+    const value = Number(minutes[from]?.[to]);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  };
+  const earliestByDay = new Map();
   for (const stop of visitStops) {
-    const fixedDay = Number(stop.fixedDay);
-    const fixedStart = stop.fixedStartMinute;
-    if (fixedStart === undefined || fixedStart === null) continue;
-    const start = Number(fixedStart);
-    if (!Number.isInteger(fixedDay) || fixedDay < 1 || fixedDay > days.length) continue;
-    if (!Number.isInteger(start) || start < 0 || start >= MINUTES_PER_DAY) continue;
+    const { fixedDay, fixedStart } = parseReservation(stop, days.length);
+    if (fixedStart === null) continue;
+    const day = days[fixedDay - 1];
+    const stay = Math.max(1, resolveStayMinutes(stop));
+    const intervals = buildWeekdayIntervals(stop.profile);
+    if (intervals !== null && !intervals[day.weekday].some(({ open, close }) => fixedStart >= open && fixedStart + stay <= close)) continue;
+    day.endMinute = Math.max(day.endMinute, fixedStart + stay);
+    const earliest = earliestByDay.get(fixedDay);
+    if (!earliest || fixedStart < earliest.fixedStart) earliestByDay.set(fixedDay, { stop, fixedStart });
+  }
+  for (const [fixedDay, { stop, fixedStart }] of earliestByDay) {
     const day = days[fixedDay - 1];
     const target = indexById.get(String(stop.id));
-    const base = fixedDay > 1 ? nights[fixedDay - 2]?.matrixIndex : indexById.get("start");
-    const lead = target === undefined ? 0 : base !== undefined
-      ? Number(minutes[base]?.[target] ?? 0)
-      : Math.max(0, ...minutes.map((row) => Number(row?.[target] ?? 0)));
-    day.startMinute = Math.min(day.startMinute, Math.max(0, start - Math.ceil(lead)));
-    day.endMinute = Math.max(day.endMinute, Math.min(MINUTES_PER_DAY, start + Math.max(1, resolveStayMinutes(stop))));
+    const night = fixedDay > 1 ? nights[fixedDay - 2] : null;
+    const base = fixedDay > 1 ? night?.matrixIndex : indexById.get("start");
+    let lead = 0;
+    if (target !== undefined && base !== undefined) lead = legMinutes(base, target);
+    else if (target !== undefined && fixedDay > 1 && !night) {
+      lead = Math.max(0, ...minutes.map((_, from) => legMinutes(from, target)));
+    }
+    day.startMinute = Math.min(day.startMinute, Math.max(0, fixedStart - Math.ceil(lead)));
   }
 
   const places = visitStops.map((stop, index) => buildPlace(stop, index, days));

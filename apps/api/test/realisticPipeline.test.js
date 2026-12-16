@@ -460,7 +460,10 @@ test("a reservation outside the day window is kept by stretching the day; a lodg
     assert.equal((call.sql.match(/\?/g) ?? []).length, call.params.length, `stop ${id} parameters`);
   }
   assert.deepEqual(update(201).params.slice(0, 3), [1, "08:30:00", "09:00:00"]);
+  // The night lodging is saved at its computed arrival, after the last visit leaves.
   assert.notEqual(update(203).params[1], "23:00:00");
+  assert.equal(update(203).params[1], update(203).params[2]);
+  assert.ok(update(203).params[1] >= update(202).params[2]);
   const payload = analysisPayload(calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql)));
   assert.ok(!payload.warnings.some(({ noteKind }) => noteKind === "fixed_time_ignored"));
 });
