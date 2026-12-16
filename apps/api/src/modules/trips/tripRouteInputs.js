@@ -1,4 +1,4 @@
-import { isDayFixed, isLodgingCategoryKey } from "@travel/shared/stopRules";
+import { effectiveTimeLock, isDayFixed, isLodgingCategoryKey } from "@travel/shared/stopRules";
 import { parseJsonValue } from "../../lib/json.js";
 
 export { parseJsonValue };
@@ -88,18 +88,19 @@ export function normalizeTimeLocked(value) {
 
 // Pins for a saved stop. An omitted value keeps the previous one; a reserved time also pins the day.
 // previous: { dayLocked, timeLocked } of the stored stop, or undefined for a new stop.
-export function resolveStopLocks(payload, previous) {
-  const timeLocked = normalizeTimeLocked(payload?.timeLocked ?? previous?.timeLocked);
+export function resolveStopLocks(payload, previous, categoryKey) {
+  const timeLocked = effectiveTimeLock(categoryKey, normalizeTimeLocked(payload?.timeLocked ?? previous?.timeLocked));
   const dayLocked = normalizeDayLocked(payload?.dayLocked ?? previous?.dayLocked) || timeLocked;
   return { dayLocked, timeLocked };
 }
 
+// The time lock that applies to a stored stop row (a lodging's stored flag is ignored).
+export function stopTimeLock(stop) {
+  return effectiveTimeLock(stop?.category_key, normalizeTimeLocked(stop?.time_locked));
+}
+
 export function isFixedDayStop(stop) {
-  return isDayFixed(
-    stop?.category_key,
-    normalizeDayLocked(stop?.day_locked),
-    normalizeTimeLocked(stop?.time_locked),
-  );
+  return isDayFixed(stop?.category_key, normalizeDayLocked(stop?.day_locked), stopTimeLock(stop));
 }
 
 export function toRouteAnchor(point) {

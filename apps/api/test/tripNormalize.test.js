@@ -11,3 +11,15 @@ test("normalizeTime keeps a real HH:MM and falls back for anything else", () => 
     assert.equal(normalizeTime(value, "10:00"), "10:00", String(value));
   }
 });
+
+test("a stored lodging time lock is ignored on read and dropped on save", async () => {
+  const { resolveStopLocks, stopTimeLock } = await import("../src/modules/trips/tripRouteInputs.js");
+  const { mapStop } = await import("../src/modules/trips/tripDetailView.js");
+  assert.equal(stopTimeLock({ category_key: "lodging", time_locked: 1 }), 0);
+  assert.equal(stopTimeLock({ category_key: "food", time_locked: 1 }), 1);
+  assert.deepEqual(resolveStopLocks({ timeLocked: 1 }, null, "lodging"), { dayLocked: 0, timeLocked: 0 });
+  assert.deepEqual(resolveStopLocks({}, { dayLocked: 0, timeLocked: 1 }, "food"), { dayLocked: 1, timeLocked: 1 });
+  const row = mapStop({ id: 1, category_key: "lodging", day_locked: 1, time_locked: 1, map_x: 0, map_y: 0 });
+  assert.equal(row.timeLocked, 0);
+  assert.equal(row.dayLocked, 1);
+});
