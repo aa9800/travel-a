@@ -33,23 +33,11 @@ import {
   toggleCommunityRouteLike,
   type CommunityRouteDetail,
 } from "@/lib/contentApi";
+import { getTransportModeKey } from "@/lib/transportModes";
 import type { PlannerRouteSegment } from "@/lib/tripsApi";
 
 function getTransportLabel(value: string) {
-  switch (value) {
-    case "walk":
-      return translate("planner.mode.walk");
-    case "car":
-      return translate("planner.mode.car");
-    case "taxi":
-      return translate("planner.mode.taxi");
-    case "subway":
-      return translate("planner.mode.subway");
-    case "bus":
-      return translate("planner.mode.bus");
-    default:
-      return translate("planner.mode.other");
-  }
+  return translate(getTransportModeKey(value, "planner.mode.other"));
 }
 
 function formatCommentDate(value: string) {

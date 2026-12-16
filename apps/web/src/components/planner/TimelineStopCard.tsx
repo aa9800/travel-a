@@ -9,7 +9,7 @@ import { getStopPin } from "@/lib/stopPin";
 import type { StopTimeLock } from "@/lib/stopTimeLock";
 
 type TimelineStopCardProps = {
-  stop: PlannerStop & StopTimeLock;
+  stop: PlannerStop;
   index: number | string;
   last: boolean;
   moveModeLabel?: string | null;

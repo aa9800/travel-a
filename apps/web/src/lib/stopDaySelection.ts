@@ -1,10 +1,10 @@
 import type { PlannerStop } from "@travel/shared";
-import type { StopTimeLock } from "./stopTimeLock.ts";
+import { isDayFixed } from "@travel/shared/stopRules";
 
-type StopDaySelection = Pick<PlannerStop, "categoryKey" | "dayNumber" | "dayLocked"> & StopTimeLock;
+type StopDaySelection = Pick<PlannerStop, "categoryKey" | "dayNumber" | "dayLocked" | "timeLocked">;
 
 export function isStopDayFixed(stop: StopDaySelection) {
-  return stop.categoryKey === "lodging" || stop.dayLocked === 1 || stop.timeLocked === 1;
+  return isDayFixed(stop.categoryKey, stop.dayLocked, stop.timeLocked);
 }
 
 export function selectStopDay(dayNumber: number | null): Pick<PlannerStop, "dayNumber" | "dayLocked"> {

@@ -25,6 +25,7 @@ import { getSetupDayGroups, getStopOrderInDay, isSetupDayOpen } from "@/lib/setu
 import { buildSetupTripPayload, createSetupTripForm, type TripFormState } from "@/lib/setupTripForm";
 import { getMapProvider, getTravelRegionLabel, travelRegionOptions } from "@/lib/travelRegion";
 import { getStopDisplayDay, selectStopDay, toStopDayPayload } from "@/lib/stopDaySelection";
+import { getTransportModeKey, TRANSPORT_MODES } from "@/lib/transportModes";
 import { toStopTimePayload, type StopTimeLock } from "@/lib/stopTimeLock";
 import { applyStopSchedule, findStopMissingReservationTime, stopDayChange, stopTimeLockChange } from "@/lib/setupStopSchedule";
 import {
@@ -58,7 +59,7 @@ type StopFormState = {
   openingHours: string[];
 };
 
-type SetupPlannerStop = PlannerStop & StopTimeLock & {
+type SetupPlannerStop = PlannerStop & {
   visitTimeMode?: "auto" | "manual";
   travelPending?: boolean;
 };
@@ -903,11 +904,9 @@ export function SetupPage() {
                     setTripForm((current) => ({ ...current, transportType: event.target.value }))
                   }
                 >
-                  <option value="walk">{t("planner.mode.walk")}</option>
-                  <option value="subway">{t("planner.mode.subway")}</option>
-                  <option value="bus">{t("planner.mode.bus")}</option>
-                  <option value="car">{t("planner.mode.car")}</option>
-                  <option value="taxi">{t("planner.mode.taxi")}</option>
+                  {TRANSPORT_MODES.map((mode) => (
+                    <option key={mode} value={mode}>{t(getTransportModeKey(mode, "planner.mode.other"))}</option>
+                  ))}
                 </select>
               </label>
             </div>

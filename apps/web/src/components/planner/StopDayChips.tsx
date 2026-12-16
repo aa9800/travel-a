@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { PlannerStop } from "@travel/shared";
+import { isLodgingCategoryKey } from "@travel/shared/stopRules";
 import { useT } from "@/i18n/LanguageProvider";
 import { getStopDisplayDay, isStopDayFixed } from "@/lib/stopDaySelection";
 import type { StopTimeLock } from "@/lib/stopTimeLock";
@@ -15,7 +16,7 @@ export function StopDayChips({ stop, days, compact = false, onChange }: StopDayC
   const t = useT();
   const hintId = useId();
   const selectedDay = isStopDayFixed(stop) ? getStopDisplayDay(stop, days.length) ?? null : null;
-  const isLodging = stop.categoryKey === "lodging";
+  const isLodging = isLodgingCategoryKey(stop.categoryKey);
   const options = [null, ...days];
   const labelFor = (day: number | null) => day === null ? t("setup.auto") : t("setup.dayChip", { day });
   const hint = isLodging ? t("setup.lodgingDayHint") : undefined;
