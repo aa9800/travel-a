@@ -85,32 +85,34 @@ export function PlaceSearchPanel({
             <strong>{stopForm.name}</strong>
             <p>{stopForm.address}</p>
           </div>
-          <select
-            className="place-category-chip"
-            value={stopForm.categoryKey}
-            aria-label={t("setup.category")}
-            onChange={(event) =>
-              setStopForm((current) => ({
-                ...current,
-                categoryKey: normalizePlaceCategoryKey(event.target.value),
-              }))
-            }
-          >
-            {editablePlaceCategories.map((categoryKey) => (
-              <option key={categoryKey} value={categoryKey}>
-                {placeCategoryLabels[categoryKey]}
-              </option>
-            ))}
-          </select>
-          {stopForm.placeId ? (
-            <button
-              type="button"
-              className="button button--ghost button--compact"
-              onClick={onOpenDetail}
+          <div className="place-selected-card__actions">
+            <select
+              className="place-category-chip"
+              value={stopForm.categoryKey}
+              aria-label={t("setup.category")}
+              onChange={(event) =>
+                setStopForm((current) => ({
+                  ...current,
+                  categoryKey: normalizePlaceCategoryKey(event.target.value),
+                }))
+              }
             >
-              {t("planner.stop.details")}
-            </button>
-          ) : null}
+              {editablePlaceCategories.map((categoryKey) => (
+                <option key={categoryKey} value={categoryKey}>
+                  {placeCategoryLabels[categoryKey]}
+                </option>
+              ))}
+            </select>
+            {stopForm.placeId ? (
+              <button
+                type="button"
+                className="button button--ghost button--compact"
+                onClick={onOpenDetail}
+              >
+                {t("planner.stop.details")}
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

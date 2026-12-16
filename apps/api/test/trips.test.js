@@ -259,7 +259,8 @@ test("a bulk stop save keeps each stop's day, reserved time and pins when the pa
 });
 
 test("a draft's map totals cover every day, not just the selected one", async () => {
-  installFakeDb((sql) => {
+  const totalsQueries = [];
+  installFakeDb((sql, params) => {
     if (/FROM trips\s+WHERE id = \? AND user_id = \?/.test(sql)) return [[{ ...tripRow, days: 2 }]];
     if (/FROM trip_days\s+WHERE trip_id = \?/.test(sql)) {
       return [[{ id: 11, day_number: 1, date: "2026-01-01" }, { id: 12, day_number: 2, date: "2026-01-02" }]];
@@ -274,7 +275,8 @@ test("a draft's map totals cover every day, not just the selected one", async ()
       }]];
     }
     if (/SUM\(ts\.distance_km_from_prev\)/.test(sql)) {
-      return [[{ distance_km_from_prev: 5.04, travel_minutes_from_prev: 47 }]];
+      totalsQueries.push({ sql, params });
+      return [[{ distance_km_from_prev: 5.04, travel_minutes_from_prev: 147 }]];
     }
     return [[]];
   });
@@ -282,5 +284,12 @@ test("a draft's map totals cover every day, not just the selected one", async ()
   const detail = await getTripDetail(42, "9", 1);
 
   assert.equal(detail.summary.totalDistanceKm, 5);
-  assert.equal(detail.summary.totalTravelMinutes, 47);
+  assert.equal(detail.summary.totalTravelMinutes, 147);
+  // One trip-wide query: both sums, bound to this trip, with no day filter.
+  assert.equal(totalsQueries.length, 1);
+  assert.match(totalsQueries[0].sql, /SUM\(ts\.travel_minutes_from_prev\)/);
+  assert.doesNotMatch(totalsQueries[0].sql, /day_number/);
+  assert.deepEqual(totalsQueries[0].params, [9]);
+  // The selected day travels 20 minutes, so the trip's 147 minutes must not mark it as a busy day.
+  assert.deepEqual(detail.insights, []);
 });

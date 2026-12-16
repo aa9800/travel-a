@@ -216,11 +216,12 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
       `,
       [tripIdNumber],
     );
-    if (totalRows.length > 0) summaryRows = totalRows;
+    summaryRows = totalRows;
   }
   const summary = buildSummary(summaryRows, analysis);
   const warnings = getAnalysisWarnings(analysis);
-  const insights = buildInsights(stopRows, summary, warnings);
+  // Insights judge the selected day, so a draft passes that day's own totals.
+  const insights = buildInsights(stopRows, analysis ? summary : buildSummary(stopRows, null), warnings);
   const theme = parseJsonValue(trip.theme_json, {});
   const effectiveStartPoint = await getSelectedDayStartPoint(
     db,
