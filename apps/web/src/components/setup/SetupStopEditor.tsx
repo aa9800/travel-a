@@ -1,4 +1,4 @@
-import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import { useId, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { Plus } from "lucide-react";
 import { isLodgingCategoryKey } from "@travel/shared/stopRules";
 import { useT } from "@/i18n/LanguageProvider";
@@ -29,6 +29,7 @@ export function SetupStopEditor({
   onSubmit,
 }: SetupStopEditorProps) {
   const t = useT();
+  const fieldId = useId();
 
   return (
     <section
@@ -66,8 +67,9 @@ export function SetupStopEditor({
 
         {/* A night's lodging is where a day ends, not a timed visit, so it has no time lock. */}
         {isLodgingCategoryKey(stopForm.categoryKey) ? null : (
-        <label className="planner-field">
-          <span>{t("setup.visitTime")}</span>
+        // A group, not a label: a label would hand its name and clicks to the first button inside.
+        <div className="planner-field" role="group" aria-labelledby={`${fieldId}-visit-time`}>
+          <span id={`${fieldId}-visit-time`}>{t("setup.visitTime")}</span>
           <div className="visit-time-mode">
             <button
               type="button"
@@ -91,22 +93,24 @@ export function SetupStopEditor({
               }
               onClick={() => setStopForm((current) => ({ ...current, ...stopTimeLockChange(current, true) }))}
             >
-              {t("setup.manual")}
+              {t("setup.timeLock")}
             </button>
           </div>
           {stopForm.visitTimeMode === "manual" ? (
             <>
               <input
                 type="time"
+                aria-labelledby={`${fieldId}-visit-time`}
+                aria-describedby={`${fieldId}-time-hint`}
                 value={stopForm.time}
                 onChange={(event) => setStopForm((current) => ({ ...current, time: event.target.value }))}
               />
-              <p className="planner-field__hint">{t("setup.timeLockHint")}</p>
+              <p className="planner-field__hint" id={`${fieldId}-time-hint`}>{t("setup.timeLockHint")}</p>
             </>
           ) : (
             <p className="planner-field__hint">{t("setup.autoHint")}</p>
           )}
-        </label>
+        </div>
         )}
 
         <label className="planner-field">

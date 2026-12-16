@@ -4596,6 +4596,15 @@ button {
     width: 100%;
   }
 
+  /* The full-width button pushes the hint onto its own line, so the footer grows. */
+  .setup-page {
+    --setup-footer-space: 152px;
+  }
+
+  .setup-page:has(.setup-builder__footer [role="alert"]) {
+    --setup-footer-space: 220px;
+  }
+
   .setup-basics__fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

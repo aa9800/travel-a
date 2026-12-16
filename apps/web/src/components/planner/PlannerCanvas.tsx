@@ -499,7 +499,7 @@ export function PlannerCanvas({
         }
       } catch (error) {
         if (!isStale()) {
-          console.warn("Map failed to load; showing the schematic map.", error);
+          console.warn("Map failed to load.", error);
           setMapError(error instanceof Error ? error.message : translate("planner.canvas.mapError"));
         }
       }
@@ -551,7 +551,7 @@ export function PlannerCanvas({
         />
       ) : null}
 
-      {mapError && geoStops.length === 0 ? <p className="planner-map__error">{mapError}</p> : null}
+      {mapError && geoStops.length === 0 ? <p className="planner-map__error">{t("planner.canvas.mapError")}</p> : null}
     </section>
   );
 }

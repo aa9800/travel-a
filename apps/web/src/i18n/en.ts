@@ -391,7 +391,6 @@ export const en: Record<MessageKey, string> = {
   "setup.lockedDayOutOfRange": "{name} is locked to a day outside this trip. Choose a different day on its place card.",
   "setup.lodgingDayHint": "A lodging stays on its chosen day: you return there that night and start from it the next day.",
   "setup.lunch": "Lunch time",
-  "setup.manual": "Lock time",
   "setup.timeLock": "Lock time",
   "setup.reservationTimeRequired": "Enter a time for {name}. A time-locked place needs one.",
   "setup.scheduleLabel": "Schedule for {name}",

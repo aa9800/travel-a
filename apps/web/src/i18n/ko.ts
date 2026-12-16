@@ -390,7 +390,6 @@ export const ko = {
   "setup.lockedDayOutOfRange": "{name}의 고정 일차가 여행 일수를 벗어났습니다. 장소 카드에서 일차를 다시 선택해주세요.",
   "setup.lodgingDayHint": "숙소는 선택한 일차에 고정되고, 그날 밤 이곳에 돌아와 다음 날 여기서 출발합니다.",
   "setup.lunch": "점심 시간",
-  "setup.manual": "시간 고정",
   "setup.timeLock": "시간 고정",
   "setup.reservationTimeRequired": "{name}의 고정 시각을 입력해 주세요. 시간 고정을 켠 장소는 시각이 필요합니다.",
   "setup.scheduleLabel": "{name} 일정 설정",

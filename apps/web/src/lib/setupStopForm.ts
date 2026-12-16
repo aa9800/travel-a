@@ -132,7 +132,8 @@ export function mapFormFromStop(stop: SetupPlannerStop): StopFormState {
     name: stop.name,
     categoryKey: stop.categoryKey,
     visitTimeMode: stop.visitTimeMode ?? (stop.timeLocked === 1 ? "manual" : "auto"),
-    time: stop.timeLocked === 1 || (stop.time && stop.time !== "자동 배정") ? stop.time : "10:00",
+    // Only a real "HH:MM" goes back into the time input; labels such as "자동 배정" fall back to 10:00.
+    time: /^\d{2}:\d{2}$/.test(stop.time ?? "") ? stop.time : "10:00",
     stayMinutes: stop.stayMinutes,
     forked: Boolean(stop.forked),
     dayNumber: stop.dayNumber,
