@@ -29,6 +29,9 @@ type RouteBriefingInput = {
   unscheduledIds?: readonly string[];
 };
 
+/** One decimal place: the briefing's single rule for showing a distance in km. */
+export const formatBriefingKm = (km: number) => km.toFixed(1);
+
 const toNumber = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 /** Where a day starts: the trip's start point, the previous night's lodging, or the previous day's last stop. */
 export type StartKind = "start" | "lodging" | "carryOver";
@@ -109,8 +112,8 @@ export function dropRepeatedWalkNotes(
   travel: RouteBriefing["travel"],
 ): readonly PlannerBriefingNote[] {
   if (!travel) return notes;
-  const travelKm = travel.distanceKm.toFixed(1);
-  return notes.filter((note) => !(note.noteKind === "walk" && note.details?.km?.toFixed(1) === travelKm));
+  const travelKm = formatBriefingKm(travel.distanceKm);
+  return notes.filter((note) => !(note.noteKind === "walk" && note.details && formatBriefingKm(note.details.km) === travelKm));
 }
 
 export type BriefingLineContent = { key: MessageKey; params: TranslateParams } | { text: string };
@@ -159,7 +162,7 @@ export function buildServerBriefingLines(
           },
         };
       case "walk":
-        return { key: "planner.briefing.walk", params: { km: details.km.toFixed(1) } };
+        return { key: "planner.briefing.walk", params: { km: formatBriefingKm(details.km) } };
       case "overtime":
         return {
           key: "planner.briefing.overtime",
@@ -168,7 +171,7 @@ export function buildServerBriefingLines(
       case "walk_over":
         return {
           key: details.suggestTransit ? "planner.briefing.walkOverTransit" : "planner.briefing.walkOver",
-          params: { km: details.km.toFixed(1), cap: details.capKm.toFixed(1) },
+          params: { km: formatBriefingKm(details.km), cap: formatBriefingKm(details.capKm) },
         };
       case "fixed_time_ignored":
         return { key: "planner.briefing.fixedTimeIgnored", params: { name: details.placeName, time: details.time } };

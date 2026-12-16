@@ -1305,6 +1305,7 @@ button {
 
 .place-selected-card {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: start;
   padding: 18px;
@@ -1312,6 +1313,12 @@ button {
   color: var(--d6);
   background: rgba(236, 253, 245, 0.88);
   border: 1px solid rgba(16, 185, 129, 0.18);
+}
+
+/* The name block shrinks first; on a narrow card the category and detail button move to the next line. */
+.place-selected-card > div {
+  flex: 1 1 160px;
+  min-width: 0;
 }
 
 .place-selected-card--compact {

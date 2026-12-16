@@ -257,3 +257,30 @@ test("a bulk stop save keeps each stop's day, reserved time and pins when the pa
     [[12, "18:00:00", 1, 1], [11, "15:00:00", 0, 0], [11, "10:00:00", 0, 0]],
   );
 });
+
+test("a draft's map totals cover every day, not just the selected one", async () => {
+  installFakeDb((sql) => {
+    if (/FROM trips\s+WHERE id = \? AND user_id = \?/.test(sql)) return [[{ ...tripRow, days: 2 }]];
+    if (/FROM trip_days\s+WHERE trip_id = \?/.test(sql)) {
+      return [[{ id: 11, day_number: 1, date: "2026-01-01" }, { id: 12, day_number: 2, date: "2026-01-02" }]];
+    }
+    if (/FROM trip_stops ts/.test(sql) && /td\.day_number = \?/.test(sql)) {
+      return [[{
+        id: 300, trip_day_id: 11, day_number: 1, place_id: 1, name: "Stop", stop_order: 1, arrival_time: "10:00:00",
+        transport_type: "walk", travel_minutes_from_prev: 20, distance_km_from_prev: 2, congestion_score: 0,
+        category_label: "c", category_key: "activity", stay_minutes: 60, map_x: 0, map_y: 0, is_forked: 0,
+        address: "", lat: 1, lng: 2, provider: "internal", provider_place_id: null, phone: null,
+        website_url: null, provider_url: null, opening_hours_json: null,
+      }]];
+    }
+    if (/SUM\(ts\.distance_km_from_prev\)/.test(sql)) {
+      return [[{ distance_km_from_prev: 5.04, travel_minutes_from_prev: 47 }]];
+    }
+    return [[]];
+  });
+
+  const detail = await getTripDetail(42, "9", 1);
+
+  assert.equal(detail.summary.totalDistanceKm, 5);
+  assert.equal(detail.summary.totalTravelMinutes, 47);
+});

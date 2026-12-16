@@ -257,7 +257,7 @@ export const en: Record<MessageKey, string> = {
   "planner.canvas.segmentTooltip": "{label} · {duration} · {km} km",
   "planner.canvas.startTooltip": "Start · {name}",
   "planner.canvas.totalDistance": "Whole-trip distance",
-  "planner.canvas.travelTime": "Whole-trip travel time",
+  "planner.canvas.travelTime": "Estimated whole-trip travel time",
   "planner.currentTrip": "Current trip",
   "planner.dayCount": "{count} days",
   "planner.days": "Days",
