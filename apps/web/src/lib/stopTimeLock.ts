@@ -10,6 +10,9 @@ type TimeLockStop = Pick<PlannerStop, "time" | "dayNumber"> & StopTimeLock;
 const DEFAULT_RESERVATION_TIME = "10:00";
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** True for a valid "HH:MM" clock time (00:00-23:59), the only form a time input accepts. */
+export const isClockTime = (value: unknown): value is string => typeof value === "string" && HHMM.test(value);
+
 /** A stop as far as its time lock goes; a lodging's flag never applies (shared stopRules). */
 type LockedStop = StopTimeLock & { categoryKey?: unknown };
 

@@ -80,3 +80,9 @@ test("a locked stop saved as a lodging reopens with a usable manual time", () =>
   const form = mapFormFromStop({ ...savedStop, categoryKey: "lodging" as const, time: "자동 배정", timeLocked: 1, visitTimeMode: "manual" });
   assert.equal(form.time, "10:00");
 });
+
+test("an out-of-range clock value never reaches the time input", () => {
+  for (const time of ["24:00", "12:60", "25:30"]) {
+    assert.equal(mapFormFromStop({ ...savedStop, time, timeLocked: 1, visitTimeMode: "manual" }).time, "10:00");
+  }
+});
