@@ -4,22 +4,7 @@ import { pickLocalizedText } from "../../lib/requestLang.js";
 import { getDbPool } from "../../database/mysql.js";
 import { canViewPlace, isPrivatePlace } from "../places/places.access.js";
 import { getPlaceAccess } from "../places/places.repository.js";
-
-function parseJsonValue(value, fallback) {
-  if (!value) {
-    return fallback;
-  }
-
-  if (typeof value === "object") {
-    return value;
-  }
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
-}
+import { parseJsonValue } from "../../lib/json.js";
 
 function createId() {
   const suffix = Math.floor(Math.random() * 1000)

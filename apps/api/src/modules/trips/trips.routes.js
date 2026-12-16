@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../auth/auth.middleware.js";
-import { optimizeTripRoute, reorderTrip } from "./trips.optimizer.js";
+import { optimizeTripRoute, reorderTrip } from "./realisticPipeline.js";
 import {
   createTrip,
   createTripStop,

@@ -1,5 +1,6 @@
 import { localizeServerMessage } from "@/i18n/serverMessages";
 import { getLocale, translate, useT } from "@/i18n/LanguageProvider";
+import { getTransportModeKey } from "@/lib/transportModes";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -46,20 +47,8 @@ const emptySummary = {
 };
 
 function getSegmentModeLabel(mode?: string) {
-  switch (mode) {
-    case "walk":
-      return translate("planner.mode.walk");
-    case "car":
-      return translate("planner.mode.car");
-    case "taxi":
-      return translate("planner.mode.taxi");
-    case "subway":
-      return translate("planner.mode.subway");
-    case "bus":
-      return translate("planner.mode.bus");
-    default:
-      return null;
-  }
+  const key = getTransportModeKey(mode, null);
+  return key ? translate(key) : null;
 }
 
 function formatStartDate(dateValue: string) {

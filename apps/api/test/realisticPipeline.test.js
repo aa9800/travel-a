@@ -4,8 +4,13 @@ import { test } from "node:test";
 import { installFakeDb } from "./helpers/fakeDb.js";
 import { env } from "../src/config/env.js";
 import { getTripDetail } from "../src/modules/trips/trips.repository.js";
-import { reorderTripRoute, toMatrixMode, toSchedulerDay } from "../src/modules/trips/realisticPipeline.js";
-import { optimizeTripRoute } from "../src/modules/trips/trips.optimizer.js";
+import {
+  optimizeTripRoute,
+  reorderTrip,
+  reorderTripRoute,
+  toMatrixMode,
+  toSchedulerDay,
+} from "../src/modules/trips/realisticPipeline.js";
 
 const DAYS = [
   { id: 101, day_number: 1, date: "2026-12-13" },
@@ -31,15 +36,12 @@ function makeStop(id, day = DAYS[0], overrides = {}) {
   };
 }
 
-function setUp(t, { theme = {}, stops = [makeStop(201)], estimate = true, legacy = false, handle } = {}) {
-  const savedOptimizer = process.env.TRIPFLOW_OPTIMIZER;
+function setUp(t, { theme = {}, stops = [makeStop(201)], estimate = true, handle } = {}) {
   const savedMatrix = process.env.TRIPFLOW_MATRIX;
   const savedFetch = globalThis.fetch;
   const savedKakao = env.kakao.restApiKey;
   const savedGoogle = env.googleMaps.serverApiKey;
   t.after(() => {
-    if (savedOptimizer === undefined) delete process.env.TRIPFLOW_OPTIMIZER;
-    else process.env.TRIPFLOW_OPTIMIZER = savedOptimizer;
     if (savedMatrix === undefined) delete process.env.TRIPFLOW_MATRIX;
     else process.env.TRIPFLOW_MATRIX = savedMatrix;
     globalThis.fetch = savedFetch;
@@ -47,8 +49,6 @@ function setUp(t, { theme = {}, stops = [makeStop(201)], estimate = true, legacy
     env.googleMaps.serverApiKey = savedGoogle;
   });
 
-  if (legacy) process.env.TRIPFLOW_OPTIMIZER = "legacy";
-  else delete process.env.TRIPFLOW_OPTIMIZER;
   if (estimate) process.env.TRIPFLOW_MATRIX = "estimate";
   else delete process.env.TRIPFLOW_MATRIX;
   env.kakao.restApiKey = "";
@@ -242,45 +242,37 @@ test("a locked stop open only on a different day is reported as unscheduled", as
   assert.ok(!calls.some(({ sql, params }) => /SET trip_day_id = \?/.test(sql) && params.at(-1) === 201));
 });
 
-test("a realistic save failure rolls back before the existing path runs", async (t) => {
+test("a failing optimisation rolls back and raises its error instead of falling back", async (t) => {
   const warnings = t.mock.method(console, "warn", () => {});
-  let insertAttempts = 0;
   const { calls } = setUp(t, {
     handle(sql) {
-      if (/INSERT INTO trip_analyses/.test(sql) && ++insertAttempts === 1) {
-        throw new Error("forced analysis insert failure");
-      }
+      if (/INSERT INTO trip_analyses/.test(sql)) throw new Error("forced analysis insert failure");
     },
   });
 
-  assert.equal(await optimizeTripRoute(5, 99), true);
-  assert.equal(warnings.mock.callCount(), 1);
-  assert.match(warnings.mock.calls[0].arguments[0], /forced analysis insert failure/);
+  await assert.rejects(optimizeTripRoute(5, 99), /forced analysis insert failure/);
+  assert.equal(warnings.mock.callCount(), 0);
   assert.deepEqual(calls.map(({ sql }) => sql).filter((sql) => /^(BEGIN|ROLLBACK|COMMIT)$/.test(sql)), [
-    "BEGIN", "ROLLBACK", "BEGIN", "COMMIT",
+    "BEGIN", "ROLLBACK",
   ]);
-  const analyses = calls.filter(({ sql }) => /INSERT INTO trip_analyses/.test(sql));
-  assert.ok(analysisPayload(analyses[0]).warnings.some(({ kind }) => kind === "briefing"));
-  assert.deepEqual(analysisPayload(analyses[1]).warnings, []);
+  assert.equal(calls.filter(({ sql }) => /INSERT INTO trip_analyses/.test(sql)).length, 1);
 });
 
-test("the legacy switch and manual ordering bypass the new pipeline", async (t) => {
-  for (const [legacy, options] of [
-    [true, {}],
-    [false, { manualOrderByDay: { "1": ["201"] } }],
-  ]) {
-    await t.test(legacy ? "legacy switch" : "manual order", async (subtest) => {
-      const warnings = subtest.mock.method(console, "warn", () => {});
-      const { calls, fetchCalls } = setUp(subtest, { legacy, estimate: false });
+test("a failing reorder rolls back and raises its error instead of falling back", async (t) => {
+  const warnings = t.mock.method(console, "warn", () => {});
+  const { calls } = setUp(t, {
+    stops: [makeStop(201), makeStop(202)],
+    handle(sql) {
+      if (/LEFT JOIN place_profiles/.test(sql)) throw new Error("forced profile failure");
+    },
+  });
 
-      assert.equal(await optimizeTripRoute(5, 99, options), true);
-      assert.equal(warnings.mock.callCount(), 0);
-      assert.deepEqual(fetchCalls, []);
-      assert.ok(!calls.some(({ sql }) => /LEFT JOIN place_profiles|travel_time_cache/.test(sql)));
-      const analysis = calls.find(({ sql }) => /INSERT INTO trip_analyses/.test(sql));
-      assert.deepEqual(analysisPayload(analysis).warnings, []);
-    });
-  }
+  await assert.rejects(reorderTrip(5, 99, 1, ["202", "201"]), /forced profile failure/);
+  assert.equal(warnings.mock.callCount(), 0);
+  assert.deepEqual(calls.map(({ sql }) => sql).filter((sql) => /^(BEGIN|ROLLBACK|COMMIT)$/.test(sql)), [
+    "BEGIN", "ROLLBACK",
+  ]);
+  assert.ok(!calls.some(({ sql }) => /INSERT INTO trip_analyses|UPDATE trip_stops/.test(sql)));
 });
 
 test("planner reorder persists the exact card order with fresh briefing and unplaced stops", async (t) => {
@@ -325,26 +317,12 @@ test("planner reorder rejects a stale stop list without writing route data", asy
   assert.ok(!calls.some(({ sql }) => /INSERT INTO trip_analyses|UPDATE trip_stops|^COMMIT$/.test(sql)));
 });
 
-test("manual reorder falls back to the legacy optimiser except for a changed stop list", async () => {
-  const { reorderWithFallback } = await import("../src/modules/trips/realisticPipeline.js");
-  const calls = [];
-  const fallback = async (...args) => { calls.push(args); return true; };
-  const failing = async () => { throw new Error("matrix failed"); };
-  assert.equal(await reorderWithFallback(7, "9", 2, ["a", "b"], { reorder: failing, fallback }), true);
-  assert.deepEqual(calls, [[7, "9", { manualOrderByDay: { 2: ["a", "b"] } }]]);
+test("the reorder route entry passes a stale stop list on as 409", async (t) => {
+  const { calls } = setUp(t);
 
-  const conflict = Object.assign(new Error("changed"), { status: 409 });
-  await assert.rejects(reorderWithFallback(7, "9", 2, ["a"], { reorder: async () => { throw conflict; }, fallback }), conflict);
-  assert.equal(calls.length, 1);
-
-  const previous = process.env.TRIPFLOW_OPTIMIZER;
-  process.env.TRIPFLOW_OPTIMIZER = "legacy";
-  try {
-    await reorderWithFallback(7, "9", 1, ["c"], { reorder: async () => assert.fail("realistic path used"), fallback });
-  } finally {
-    if (previous === undefined) delete process.env.TRIPFLOW_OPTIMIZER; else process.env.TRIPFLOW_OPTIMIZER = previous;
-  }
-  assert.deepEqual(calls[1], [7, "9", { manualOrderByDay: { 1: ["c"] } }]);
+  await assert.rejects(reorderTrip(5, 99, 1, ["missing"]), { status: 409 });
+  assert.ok(calls.some(({ sql }) => sql === "ROLLBACK"));
+  assert.ok(!calls.some(({ sql }) => /INSERT INTO trip_analyses|UPDATE trip_stops|^COMMIT$/.test(sql)));
 });
 
 test("a time-locked stop keeps its day and its reserved arrival time", async (t) => {
@@ -366,24 +344,12 @@ test("a time-locked stop keeps its day and its reserved arrival time", async (t)
   assert.doesNotMatch(update.sql, /IF\(time_locked/);
 });
 
-test("the legacy optimizer does not overwrite a reserved arrival time", async (t) => {
-  const { calls } = setUp(t, {
-    legacy: true,
-    stops: [makeStop(201, DAYS[1], { time_locked: 1, arrival_time: "14:00:00" }), makeStop(202, DAYS[1])],
-  });
-
-  assert.equal(await optimizeTripRoute(5, 99), true);
-  const update = calls.find(({ sql, params }) => /arrival_time = /.test(sql) && /stop_order = \?/.test(sql) && params.at(-1) === 201);
-  assert.match(update.sql, /arrival_time = IF\(time_locked = 1, arrival_time, \?\)/);
-});
-
-test("a reorder with a missing or duplicated stop list is rejected before the legacy fallback", async () => {
-  const { reorderWithFallback } = await import("../src/modules/trips/realisticPipeline.js");
-  const fallback = async () => assert.fail("legacy fallback used");
-  const failing = async () => { throw new Error("matrix failed"); };
-  for (const stopIds of [null, ["a", "a"], ["a", ""]]) {
-    await assert.rejects(reorderWithFallback(7, "9", 1, stopIds, { reorder: failing, fallback }), { status: 409 });
+test("a reorder with a missing, empty or duplicated stop list is rejected before any transaction", async (t) => {
+  const { calls } = setUp(t);
+  for (const stopIds of [null, ["201", "201"], ["201", ""]]) {
+    await assert.rejects(reorderTrip(5, 99, 1, stopIds), { status: 409 });
   }
+  assert.deepEqual(calls, []);
 });
 
 test("only the trip stop's own category makes a lodging, not the place profile", async (t) => {
@@ -474,4 +440,38 @@ test("without a saved scheduler result the detail names no lodging to return to"
   const detail = await getTripDetail(5, 99, 2);
   assert.equal(detail.tripConfig.startPoint.kind, "lodging");
   assert.equal(detail.tripConfig.endPoint, null);
+});
+
+test("a reservation the scheduler could not apply keeps its stored time", async (t) => {
+  // 08:30 is before the 10:00 day start, so the scheduler ignores it (and says so); a time-locked
+  // lodging is a night stop, not a timed visit. Neither stored time may be overwritten (2026-12-16).
+  const { calls } = setUp(t, {
+    stops: [
+      makeStop(201, DAYS[0], { day_locked: 1, time_locked: 1, arrival_time: "08:30:00", leave_time: "09:00:00" }),
+      makeStop(202, DAYS[0], { day_locked: 1 }),
+      makeStop(203, DAYS[0], { category_key: "lodging", day_locked: 1, time_locked: 1, arrival_time: "15:00:00", leave_time: "15:00:00" }),
+    ],
+  });
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  const update = (id) => calls.find(({ sql, params }) => /stop_order = \?/.test(sql) && params.at(-1) === id);
+  for (const id of [201, 203]) {
+    assert.ok(update(id), `stop ${id} is saved`);
+    assert.doesNotMatch(update(id).sql, /arrival_time = \?|leave_time = \?/, `stop ${id} keeps its time`);
+  }
+  assert.match(update(202).sql, /arrival_time = \?/);
+  const payload = analysisPayload(calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql)));
+  assert.ok(payload.warnings.some(({ noteKind, stopId }) => noteKind === "fixed_time_ignored" && stopId === "201"));
+});
+
+test("a stop at (0,0) is kept out of the route and the distance (moved from the legacy optimizer tests)", async (t) => {
+  const { calls } = setUp(t, {
+    stops: [makeStop(201), makeStop(202, DAYS[0], { lat: 0, lng: 0 })],
+  });
+  assert.equal(await optimizeTripRoute(5, 99), true);
+  const analysis = calls.findLast(({ sql }) => /INSERT INTO trip_analyses/.test(sql));
+  // Only start → 201 (about 0.1 km) counts; a (0,0) leg would add thousands of kilometres.
+  assert.ok(analysis.params[2] > 0 && analysis.params[2] < 1, `distance ${analysis.params[2]}`);
+  const payload = analysisPayload(analysis);
+  assert.deepEqual(payload.warnings.find(({ kind }) => kind === "unscheduled")?.stopIds, ["202"]);
+  assert.ok(Object.values(payload.routeSegmentsByDay).flat().every(({ id }) => !id.includes("202")));
 });

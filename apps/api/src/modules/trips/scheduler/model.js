@@ -1,4 +1,5 @@
 // Normalises scheduleTrip input into index-based arrays used by simulation and search.
+import { isLodgingCategoryKey } from "@travel/shared/stopRules";
 import { DEFAULT_MAX_WALK_KM, DEFAULT_PREFS, DEFAULT_STAY_MINUTES } from "./constants.js";
 import { mealFitFor } from "./meals.js";
 import { buildWeekdayIntervals } from "./openingHours.js";
@@ -129,7 +130,7 @@ export function buildModel(input) {
   const lodgingByDay = new Map();
   for (const stop of stopsInput) {
     const fixedDay = Number(stop.fixedDay);
-    if (stop.categoryKey === "lodging" && Number.isInteger(fixedDay) && fixedDay >= 1 && fixedDay <= days.length) {
+    if (isLodgingCategoryKey(stop.categoryKey) && Number.isInteger(fixedDay) && fixedDay >= 1 && fixedDay <= days.length) {
       lodgingByDay.set(fixedDay - 1, stop);
     }
   }

@@ -79,6 +79,7 @@ if (isMain(import.meta.url)) {
   // The snapshot must cover every matrix leg. Prevent external routing even if a cache lookup fails.
   globalThis.fetch = async () => { throw new Error("Network disabled during benchmark runs"); };
   try {
+    // trips.optimizer.js was removed in fdc4ffc (2026-12-16): point apiDir at a checkout from before it, e.g. ed7d97c.
     const { optimizeTripRoute } = await apiImport(apiDir, "src/modules/trips/trips.optimizer.js");
     const results = [];
     for (const trip of meta.trips) results.push(await runTrip(db, optimizeTripRoute, meta.user, trip));

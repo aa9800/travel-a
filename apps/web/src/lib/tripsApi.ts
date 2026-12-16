@@ -105,7 +105,7 @@ export type PlannerTripDetail = {
   tripConfig: PlannerTripConfig;
   days: PlannerDay[];
   selectedDayNumber: number;
-  stops: Array<PlannerStop & StopTimeLock>;
+  stops: PlannerStop[];
   summary: PlannerSummary;
   insights: PlannerInsight[];
   briefingNotes?: PlannerBriefingNote[];

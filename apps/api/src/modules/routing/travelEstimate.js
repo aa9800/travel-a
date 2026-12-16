@@ -1,4 +1,4 @@
-// Straight-line estimates shared by the legacy optimizer and travel matrix.
+// Straight-line estimates shared by the travel matrix and route segments.
 export const CAR_PARKING_PENALTY_MINUTES = 10;
 export const CAR_WALK_MAX_KM = 0.45;
 export const TRANSIT_WALK_MAX_KM = 0.8;
@@ -118,8 +118,7 @@ function buildTransitLeg(from, to, transportType) {
   };
 }
 
-function buildCarLeg(from, to, options = {}) {
-  const { internalWalk = false } = options;
+function buildCarLeg(from, to) {
   const distanceKm = haversineDistanceKm(from, to);
 
   if (distanceKm < 0.02) {
@@ -127,11 +126,11 @@ function buildCarLeg(from, to, options = {}) {
       distanceKm: distanceKm > 0 ? Math.max(0.001, roundTo(distanceKm, 3)) : 0,
       minutes: 0,
       rawMinutes: 0,
-      kind: internalWalk ? "walk" : "car",
+      kind: "car",
     };
   }
 
-  if (internalWalk || distanceKm <= CAR_WALK_MAX_KM) {
+  if (distanceKm <= CAR_WALK_MAX_KM) {
     return buildWalkLeg(from, to);
   }
 
@@ -147,13 +146,13 @@ function buildCarLeg(from, to, options = {}) {
   };
 }
 
-export function getTravelLeg(from, to, transportType, options = {}) {
+export function getTravelLeg(from, to, transportType) {
   if (!from || !to) {
     return { distanceKm: 0, minutes: 0, rawMinutes: 0, kind: transportType };
   }
 
   if (transportType === "car") {
-    return buildCarLeg(from, to, options);
+    return buildCarLeg(from, to);
   }
 
   return buildTransitLeg(from, to, transportType);
