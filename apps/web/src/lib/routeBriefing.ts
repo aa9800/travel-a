@@ -15,6 +15,8 @@ export type RouteBriefing = {
   /** Longest leg by travel time; only when there are at least two legs to compare. */
   longestLeg: { label: string; distanceKm: number; minutes: number } | null;
   start: { name: string; kind: StartKind } | null;
+  /** The carried lodging a middle day walks back to; its own lodging is already the last stop. */
+  end: { name: string } | null;
 };
 
 type RouteBriefingInput = {
@@ -22,6 +24,7 @@ type RouteBriefingInput = {
   routeSegments: PlannerRouteSegment[];
   startPoint: TripLocationPoint | null;
   startKind: StartKind;
+  endPoint?: TripLocationPoint | null;
   /** Stops the scheduler could not place; they are not visits. */
   unscheduledIds?: readonly string[];
 };
@@ -43,6 +46,7 @@ export function buildRouteBriefing({
   routeSegments,
   startPoint,
   startKind,
+  endPoint = null,
   unscheduledIds = [],
 }: RouteBriefingInput): RouteBriefing {
   const visits = getVisitStops(stops, unscheduledIds);
@@ -77,6 +81,7 @@ export function buildRouteBriefing({
     travel: distanceKm > 0 || minutes > 0 ? { distanceKm, minutes } : null,
     longestLeg,
     start: startPoint?.name ? { name: startPoint.name, kind: startKind } : null,
+    end: endPoint?.name ? { name: endPoint.name } : null,
   };
 }
 

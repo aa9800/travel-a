@@ -249,6 +249,7 @@ export const ko = {
   "planner.backToSetup": "설정으로 돌아가기",
   "planner.briefing.carryOver": "전날 마지막 장소 {name}에서 이어서 출발합니다. 숙소를 일정에 넣으면 매일 숙소에서 출발하고 숙소로 돌아오도록 계산합니다.",
   "planner.briefing.fromLodging": "숙소 {name}에서 출발합니다.",
+  "planner.briefing.toLodging": "일정을 마치면 숙소 {name}에 돌아갑니다. 이 귀가 이동은 아래 이동 합계에 들어가지 않습니다.",
   "planner.briefing.closedDay": "{name}은(는) {weekdays}에 쉬어 {day}일차에 방문합니다.",
   "planner.briefing.dinner": "저녁",
   "planner.briefing.longest": "가장 긴 구간은 {label}, {duration} · {km}km입니다.",

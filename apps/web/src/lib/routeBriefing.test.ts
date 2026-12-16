@@ -179,3 +179,12 @@ test("a day starts at the previous night's lodging, else where the previous day 
   assert.equal(getStartKind(2, point), "start");
   assert.equal(getStartKind(2, null), "start");
 });
+
+test("names the lodging the day ends at, only when the server gives one", () => {
+  const base = { stops: [stop("A", 5, 1)], routeSegments: [], startPoint: null, startKind: "lodging" as const };
+  assert.deepEqual(
+    buildRouteBriefing({ ...base, endPoint: { name: "Inn", address: "", lat: 1, lng: 1, kind: "lodging" } }).end,
+    { name: "Inn" },
+  );
+  assert.equal(buildRouteBriefing(base).end, null);
+});

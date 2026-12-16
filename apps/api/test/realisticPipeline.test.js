@@ -411,3 +411,37 @@ test("a reorder picks the night's lodging from the new order", async (t) => {
   const night = updates.find(({ params }) => params.at(-1) === 202);
   assert.equal(night.params[1], night.params[2]);
 });
+
+test("a middle day without its own lodging ends back at the carried lodging", async (t) => {
+  const days = [...DAYS, { id: 103, day_number: 3, date: "2026-12-15" }];
+  const lodging = makeStop(202, DAYS[0], { category_key: "lodging", name: "숙소" });
+  const detailFor = async (dayNumber, dayStops) => {
+    setUp(t, {
+      handle: (sql) => {
+        if (/FROM trips/.test(sql)) {
+          return [[{ id: 99, days: 3, status: "optimized", start_date: days[0].date, end_date: days[2].date,
+            theme_json: { startPoint: START } }]];
+        }
+        if (/FROM trip_days/.test(sql)) return [days];
+        if (/td.day_number < \?/.test(sql)) return [[lodging]];
+        if (/td.day_number = \?/.test(sql)) return [dayStops];
+        if (/FROM trip_analyses/.test(sql)) return [[]];
+      },
+    });
+    return getTripDetail(5, 99, dayNumber);
+  };
+
+  const middle = await detailFor(2, [makeStop(203, DAYS[1])]);
+  assert.equal(middle.tripConfig.startPoint.kind, "lodging");
+  assert.deepEqual(
+    { name: middle.tripConfig.endPoint?.name, kind: middle.tripConfig.endPoint?.kind },
+    { name: "숙소", kind: "lodging" },
+  );
+  // A day with its own lodging shows it as its last stop, and the last day goes nowhere.
+  const ownLodging = await detailFor(2, [makeStop(203, DAYS[1]), makeStop(204, DAYS[1], { category_key: "lodging" })]);
+  assert.equal(ownLodging.tripConfig.endPoint, null);
+  const lastDay = await detailFor(3, [makeStop(205, days[2])]);
+  assert.equal(lastDay.tripConfig.endPoint, null);
+  const emptyDay = await detailFor(2, []);
+  assert.equal(emptyDay.tripConfig.endPoint, null);
+});

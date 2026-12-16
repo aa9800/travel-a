@@ -250,6 +250,7 @@ export const en: Record<MessageKey, string> = {
   "planner.backToSetup": "Back to setup",
   "planner.briefing.carryOver": "Continues from {name}, the previous day's last stop. Add your lodging to the trip to start and end each day there.",
   "planner.briefing.fromLodging": "Starts from your lodging, {name}.",
+  "planner.briefing.toLodging": "Ends back at your lodging, {name}. This last trip is not in the travel total below.",
   "planner.briefing.closedDay": "{name} closes on {weekdays} and is scheduled for day {day}.",
   "planner.briefing.dinner": "Dinner",
   "planner.briefing.longest": "Longest leg: {label}, {duration} · {km} km.",

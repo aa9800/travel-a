@@ -210,6 +210,15 @@ async function getSelectedDayStartPoint(
   return { ...previous, kind: rows[0].category_key === "lodging" ? "lodging" : "carryOver" };
 }
 
+// The scheduler walks a day back to the night's lodging. A day with its own lodging shows it as its
+// last stop and the last day goes nowhere, so only a middle day that carries the previous night's
+// lodging (its start point) needs to say where it ends.
+function getSelectedDayEndPoint(startPoint, stopRows, selectedDayNumber, dayCount) {
+  if (startPoint?.kind !== "lodging" || selectedDayNumber >= dayCount) return null;
+  if (stopRows.length === 0 || stopRows.some((stop) => stop.category_key === "lodging")) return null;
+  return startPoint;
+}
+
 function buildThemeJson({
   lunchTime,
   dinnerTime,
@@ -736,7 +745,7 @@ export async function getTripDetail(userId, tripId, dayNumberInput = 1) {
       tags: normalizeTags(theme.tags),
       travelRegion: normalizeTravelRegion(theme.travelRegion),
       startPoint: effectiveStartPoint,
-      endPoint: null,
+      endPoint: getSelectedDayEndPoint(effectiveStartPoint, stopRows, selectedDayNumber, dayRows.length),
     },
     days: dayRows.map((row) => ({
       id: String(row.id),

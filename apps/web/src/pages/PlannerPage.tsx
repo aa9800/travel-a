@@ -407,6 +407,7 @@ export function PlannerPage() {
     routeSegments: currentRouteSegments,
     startPoint,
     startKind,
+    endPoint: tripDetail?.tripConfig.endPoint ?? null,
     unscheduledIds,
   });
   const hasBriefing = displayStopsCount > 0 || Boolean(
