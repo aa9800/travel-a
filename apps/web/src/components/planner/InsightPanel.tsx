@@ -92,6 +92,9 @@ export function InsightPanel({ briefing, dayNumber, notes = [], unscheduled }: I
     lines.push({ key: `note-${index}`, icon: <Info size={15} />, content });
   }
 
+  // Nothing to brief (e.g. one stop, no start point, not optimized yet): no empty panel.
+  if (lines.length === 0) return null;
+
   return (
     <section className={`insight-panel${expanded ? " is-expanded" : ""}`} aria-labelledby="route-briefing-title">
       <div className="insight-panel__heading">

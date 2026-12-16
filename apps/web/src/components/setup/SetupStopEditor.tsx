@@ -1,5 +1,6 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { Plus } from "lucide-react";
+import { isLodgingCategoryKey } from "@travel/shared/stopRules";
 import { useT } from "@/i18n/LanguageProvider";
 import { StopDayChips } from "@/components/planner/StopDayChips";
 import { stopDayChange, stopTimeLockChange } from "@/lib/setupStopSchedule";
@@ -63,6 +64,8 @@ export function SetupStopEditor({
           />
         </div>
 
+        {/* A night's lodging is where a day ends, not a timed visit, so it has no time lock. */}
+        {isLodgingCategoryKey(stopForm.categoryKey) ? null : (
         <label className="planner-field">
           <span>{t("setup.visitTime")}</span>
           <div className="visit-time-mode">
@@ -86,7 +89,7 @@ export function SetupStopEditor({
                   ? "visit-time-mode__button is-active"
                   : "visit-time-mode__button"
               }
-              onClick={() => setStopForm((current) => ({ ...current, visitTimeMode: "manual" }))}
+              onClick={() => setStopForm((current) => ({ ...current, ...stopTimeLockChange(current, true) }))}
             >
               {t("setup.manual")}
             </button>
@@ -104,6 +107,7 @@ export function SetupStopEditor({
             <p className="planner-field__hint">{t("setup.autoHint")}</p>
           )}
         </label>
+        )}
 
         <label className="planner-field">
           <span>{t("setup.stay")}</span>

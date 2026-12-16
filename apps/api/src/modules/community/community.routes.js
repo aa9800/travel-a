@@ -42,7 +42,7 @@ communityRouter.post("/routes", requireAuth, async (req, res, next) => {
     res.status(201).json({
       message: published.updated
         ? "커뮤니티 게시글을 업데이트했습니다."
-        : "커뮤니티에 내 루트를 공유했습니다.",
+        : "커뮤니티에 내 경로를 공유했습니다.",
       route: published,
     });
   } catch (error) {
@@ -62,7 +62,7 @@ communityRouter.get("/routes/:routeId", async (req, res, next) => {
 
     if (!route) {
       res.status(404).json({
-        message: "커뮤니티 루트를 찾을 수 없습니다.",
+        message: "커뮤니티 경로를 찾을 수 없습니다.",
       });
       return;
     }
@@ -79,13 +79,13 @@ communityRouter.post("/routes/:routeId/import", requireAuth, async (req, res, ne
 
     if (!imported) {
       res.status(404).json({
-        message: "가져올 커뮤니티 루트를 찾을 수 없습니다.",
+        message: "가져올 커뮤니티 경로를 찾을 수 없습니다.",
       });
       return;
     }
 
     res.status(201).json({
-      message: "루트를 내 일정으로 가져왔습니다.",
+      message: "경로를 내 일정으로 가져왔습니다.",
       imported,
     });
   } catch (error) {
@@ -113,15 +113,15 @@ communityRouter.post("/routes/:routeId/bookmark", requireAuth, async (req, res, 
 
     if (!result) {
       res.status(404).json({
-        message: "저장할 커뮤니티 루트를 찾을 수 없습니다.",
+        message: "저장할 커뮤니티 경로를 찾을 수 없습니다.",
       });
       return;
     }
 
     res.status(200).json({
       message: result.bookmarked
-        ? "루트를 보관함에 저장했습니다."
-        : "루트 보관을 해제했습니다.",
+        ? "경로를 보관함에 저장했습니다."
+        : "경로 보관을 해제했습니다.",
       bookmarked: result.bookmarked,
     });
   } catch (error) {
@@ -140,7 +140,7 @@ communityRouter.post("/routes/:routeId/comments", requireAuth, async (req, res, 
 
     if (!result) {
       res.status(404).json({
-        message: "댓글을 남길 커뮤니티 루트를 찾을 수 없습니다.",
+        message: "댓글을 남길 커뮤니티 경로를 찾을 수 없습니다.",
       });
       return;
     }

@@ -544,7 +544,7 @@ export function CommunityRoutePage() {
                   }
                 >
                   <div className="community-route-day-card__header">
-                    <span className="community-route-day-card__badge">Day {day.dayNumber}</span>
+                    <span className="community-route-day-card__badge">{t("setup.dayN", { day: day.dayNumber })}</span>
                     <div>
                       <h2>{t("route.dayTitle", { day: day.dayNumber, destination: route.destination })}</h2>
                       <p>{formatDayDate(day.date)}</p>
