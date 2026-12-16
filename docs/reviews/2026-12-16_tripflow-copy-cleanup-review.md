@@ -11,3 +11,11 @@
 | 6 | "노선"/"견본" 잔존 | 맞음 | ko.ts 3개 키 | "경로"/"예시" |
 | 7 | 서버 응답 "루트" 8건 | 맞음 | community.routes.js, serverMessages.ts | API 문구와 매칭 키를 함께 "경로"로 |
 - 확인: web 61, tsc, build, API 221. 브라우저 확인은 로그인이 필요해 못 함.
+
+## 재검수(agy 단독, 2회째) 판정 — 66f0f5d
+| # | 지적 | 판정 | 근거 | 처리 |
+|---|---|---|---|---|
+| R1 | 시간 고정 뒤 숙소로 분류를 바꾸면 고정이 남고 풀 수 없음, 시각이 비면 저장이 막힘 | 맞음 | 폼 상태의 timeLocked가 그대로, 시간 영역은 숨김 | 웹 잠금 함수(getReservationTime, toStopTimePayload, findStopMissingReservationTime, 핀)가 공유 규칙 effectiveTimeLock을 거치게 함(stopTimeLock.ts appliedTimeLock). 시험 추가 |
+| R2 | 브리핑 표시 판단이 PlannerPage hasBriefing과 InsightPanel 두 곳 | 판단 | 장소 0개인 날은 패널을 숨기는 것이 맞고, 지금 동작이 틀리지 않음 | 유지. 다음 정리 후보로 기록 |
+| R3 | 영어 setup.manual "Set manually" | 맞음 | 동작은 고정 | "Lock time" |
+- 확인: web 62, tsc, build. 마지막 호출(3회째)은 이 수정의 짧은 재검수.
