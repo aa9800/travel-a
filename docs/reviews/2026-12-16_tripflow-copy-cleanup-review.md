@@ -19,3 +19,9 @@
 | R2 | 브리핑 표시 판단이 PlannerPage hasBriefing과 InsightPanel 두 곳 | 판단 | 장소 0개인 날은 패널을 숨기는 것이 맞고, 지금 동작이 틀리지 않음 | 유지. 다음 정리 후보로 기록 |
 | R3 | 영어 setup.manual "Set manually" | 맞음 | 동작은 고정 | "Lock time" |
 - 확인: web 62, tsc, build. 마지막 호출(3회째)은 이 수정의 짧은 재검수.
+
+## 마지막 재검수(agy 단독, 3회째) — PR #13
+| # | 지적 | 판정 | 근거 | 처리 |
+|---|---|---|---|---|
+| F1 | 숙소로 바꾼 뒤 visitTimeMode "manual"이 남아 저장 time에 폼 시각이 실림, 목록 미리보기도 "자동 배정" 대신 그 시각 | 맞음(낮음) | setupSubmit.ts:46, setupStopPreview.ts:47. 다만 저장 직후 최적화가 숙소 시각을 계산값으로 덮고, 빈 값은 API가 10:00으로 바꾸므로 결과 일정은 같음 | 동작을 깨지 않아 유지. 미리보기 표시만 다름. 다음 정리 때 time 분기를 appliedTimeLock 기준으로 |
+- 검수 3회를 모두 씀.
